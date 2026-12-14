@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Angelica Mora | The Quest (Map prototype)</title>
+  <meta name="description" content="Explore a painted world to meet Angelica Mora, Financial Data Analyst.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@600;700&family=Nunito:wght@600;800;900&display=swap">
+  <link rel="stylesheet" href="../shared/lab.css">
+  <link rel="stylesheet" href="map.css">
+</head>
+<body>
+  <!-- THE WORLD: painting + ripples on the canvas, places + mascot in #layer on top -->
+  <main id="stage" class="stage" aria-label="Explorable map">
+    <canvas id="world"></canvas>
+    <div id="layer" class="layer"></div>
+  </main>
+
+  <!-- top-left name plate -->
+  <header class="plate">
+    <div>
+      <div class="plate__name">Angelica Mora</div>
+      <div class="plate__role">Financial Data Analyst</div>
+    </div>
+    <button class="hud-btn" id="helpBtn" aria-label="How to play">?</button>
+  </header>
+
+  <!-- bottom-left controls -->
+  <nav class="hud" aria-label="Map controls">
+    <span class="hud__keys"><kbd>WASD</kbd> / <kbd>←↑↓→</kbd> or click to walk · <kbd>E</kbd> to enter</span>
+    <button class="hud-btn" id="creditsBtn">🖼️ Paintings</button>
+    <a class="hud-btn" href="../">⇠ Lab</a>
+  </nav>
+
+  <!-- "Press E" prompt that follows the nearest place -->
+  <button class="enter-prompt" id="prompt" type="button" hidden></button>
+
+  <!-- A place you entered: its own painting, ripples, and a parchment panel -->
+  <section class="zone" id="zone" aria-modal="true" role="dialog" aria-labelledby="zoneTitle" hidden>
+    <canvas id="zoneWater"></canvas>
+    <div class="zone__mascot mascot" id="zoneMascot"></div>
+    <div class="zone__bottle" id="zoneBottle"></div>
+    <article class="zone__panel parchment" id="zonePanel" tabindex="-1"></article>
+    <button class="btn btn--ghost zone__back" id="zoneBack">⇠ Back to the map <kbd>Esc</kbd></button>
+    <p class="zone__credit" id="zoneCredit"></p>
+  </section>
+
+  <!-- First-visit intro -->
+  <dialog class="parchment-dialog intro" id="intro">
+    <div class="parchment">
+      <p class="place-eyebrow" id="introEyebrow"></p>
+      <h1 class="place-title" id="introTitle"></h1>
+      <p id="introLede"></p>
+      <ul class="intro__how">
+        <li>🧭 Walk with <kbd>WASD</kbd>, the arrow keys, or by clicking anywhere.</li>
+        <li>✨ Step up to a glowing place and press <kbd>E</kbd> (or tap it) to go inside.</li>
+        <li>💧 Move your cursor over the painting. It's water.</li>
+        <li>📜 Fill your quest log to unlock a surprise.</li>
+      </ul>
+      <form method="dialog" style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <button class="btn btn--glow" autofocus>Begin the quest</button>
+        <a class="btn" href="../../assets/resume.pdf" target="_blank" rel="noopener">📜 Resume</a>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="map.js"></script>
+</body>
+</html>
