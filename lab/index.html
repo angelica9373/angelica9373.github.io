@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Lab | Angelica Mora</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@600;700&family=Nunito:wght@600;800;900&display=swap">
+  <link rel="stylesheet" href="shared/lab.css">
+  <style>
+    body { min-height: 100vh; color: #f8f1df; font-family: var(--font-ui);
+      background: linear-gradient(180deg, rgba(13,26,28,.55), rgba(13,26,28,.92)), center / cover url(shared/art/pond.jpg) fixed; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 4rem 1.2rem; }
+    h1 { font: 700 clamp(2rem, 5vw, 3.4rem)/1.05 var(--font-title); color: var(--gold); margin: 0 0 .4rem; }
+    .lede { font: 400 1.15rem/1.5 var(--font-body); max-width: 60ch; opacity: .9; }
+    .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; margin-top: 2rem; }
+    .pick { display: block; text-decoration: none; color: var(--ink); border-radius: 16px; overflow: hidden; background: var(--parchment);
+      box-shadow: 0 20px 40px rgba(0,0,0,.4); transition: transform .25s, box-shadow .25s; }
+    .pick:hover { transform: translateY(-6px) rotate(-.5deg); box-shadow: 0 26px 50px rgba(0,0,0,.5), 0 0 0 3px var(--gold); }
+    .pick img { width: 100%; aspect-ratio: 16/8; object-fit: cover; }
+    .pick div { padding: 1.1rem 1.3rem 1.3rem; }
+    .pick h2 { font: 700 1.4rem var(--font-title); margin: 0 0 .4rem; }
+    .pick ul { margin: .6rem 0 0; padding-left: 1.1rem; font: 400 1rem/1.45 var(--font-body); }
+    .tag { font: 800 .72rem var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--sea); }
+    .foot { margin-top: 2.4rem; font-size: .85rem; opacity: .8; }
+    .foot a { color: var(--gold); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="place-eyebrow">The Lab · prototypes, not live yet</p>
+    <h1>Two ways to tell the quest</h1>
+    <p class="lede">Same content, same paintings, same little water sprite. One lets visitors roam; the other walks them through it.</p>
+    <div class="picks">
+      <a class="pick" href="map/">
+        <img src="shared/art/home.jpg" alt="">
+        <div>
+          <span class="tag">Prototype A</span>
+          <h2>Explore the map</h2>
+          <ul>
+            <li>Walk a sprite around one big painting; enter glowing places.</li>
+            <li>Most game-like and the most memorable.</li>
+            <li>Slower to skim; recruiters must explore to find things.</li>
+          </ul>
+        </div>
+      </a>
+      <a class="pick" href="quest/">
+        <img src="shared/art/village.jpg" alt="">
+        <div>
+          <span class="tag">Prototype B</span>
+          <h2>Follow the quest scroll</h2>
+          <ul>
+            <li>Scroll chapter by chapter; paintings wash in like a tide.</li>
+            <li>Fast to skim, works great on phones, better for SEO.</li>
+            <li>Less freedom to roam; feels more like a story.</li>
+          </ul>
+        </div>
+      </a>
+    </div>
+    <p class="foot">Your live homepage is untouched: <a href="../">angelica9373.github.io</a></p>
+  </main>
+</body>
+</html>

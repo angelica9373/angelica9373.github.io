@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Angelica Mora | The Quest (Scroll prototype)</title>
+  <meta name="description" content="Follow the quest to meet Angelica Mora, Financial Data Analyst.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@600;700&family=Nunito:wght@600;800;900&display=swap">
+  <link rel="stylesheet" href="../shared/lab.css">
+  <link rel="stylesheet" href="scroll.css">
+</head>
+<body>
+  <!-- One water canvas sits behind everything; the painting changes per chapter -->
+  <canvas id="bg" class="bg" aria-hidden="true"></canvas>
+
+  <!-- The winding trail on the left; the sprite walks it as you scroll -->
+  <nav class="trail" aria-label="Chapters">
+    <svg class="trail__svg" viewBox="0 0 100 1000" preserveAspectRatio="none" aria-hidden="true">
+      <path id="trailPath" class="trail__base" vector-effect="non-scaling-stroke"
+        d="M50 0 C90 60 10 120 50 180 S90 300 50 360 S10 480 50 540 S90 660 50 720 S10 840 50 900 S70 980 50 1000"/>
+      <path id="trailDone" class="trail__done" vector-effect="non-scaling-stroke"
+        d="M50 0 C90 60 10 120 50 180 S90 300 50 360 S10 480 50 540 S90 660 50 720 S10 840 50 900 S70 980 50 1000"/>
+    </svg>
+    <div class="trail__stops" id="stops"></div>
+    <div class="mascot trail__mascot" id="mascot"></div>
+  </nav>
+
+  <header class="plate">
+    <div>
+      <div class="plate__name">Angelica Mora</div>
+      <div class="plate__role">Financial Data Analyst</div>
+    </div>
+    <a class="hud-btn" href="../" aria-label="Back to the lab">⇠ Lab</a>
+  </header>
+
+  <main id="chapters">
+    <section class="chapter chapter--hero" data-art="home" id="home">
+      <div class="hero">
+        <p class="place-eyebrow hero__eyebrow"></p>
+        <h1 class="hero__title"></h1>
+        <p class="hero__lede"></p>
+        <div class="hero__btns">
+          <a class="btn btn--glow" href="#village">Begin the quest ↓</a>
+          <a class="btn btn--ghost" href="../../assets/resume.pdf" target="_blank" rel="noopener">📜 Resume</a>
+        </div>
+        <p class="hero__hint">💧 Psst. Move your cursor over the painting.</p>
+      </div>
+    </section>
+    <!-- chapters for each place are added by scroll.js from content.js -->
+  </main>
+
+  <footer class="credits-foot">
+    <h2>Paintings in this world</h2>
+    <ul id="creditList"></ul>
+    <p>All public domain, from museum Open Access collections. Mascot, code and words © Angelica Mora.</p>
+  </footer>
+
+  <script type="module" src="scroll.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+/* ============================================================
+   MAP prototype — explorable painted world.
+   ============================================================ */
+html, body { height: 100%; overflow: hidden; }
+.stage { position: fixed; inset: 0; cursor: crosshair; touch-action: none; }
+.stage canvas { position: absolute; inset: 0; display: block; }
+.layer { position: absolute; left: 0; top: 0; will-change: transform; }
+
+kbd { font: 800 .75em var(--font-ui); padding: .15em .45em; border-radius: 5px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35); }
+.parchment kbd { background: rgba(120,80,30,.12); border-color: rgba(120,80,30,.4); }
+
+/* ---------- glowing place markers ---------- */
+.marker {
+  all: unset; position: absolute; translate: -50% -100%; cursor: pointer; z-index: 3;
+  display: grid; justify-items: center; gap: 4px;
+}
+.marker__orb {
+  width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem;
+  background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.9), rgba(244,201,93,.65) 45%, rgba(244,201,93,0) 72%);
+  animation: orb 2.6s ease-in-out infinite; transition: transform .2s;
+}
+.marker__orb::after { /* ring pulse */
+  content: ""; position: absolute; width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255,236,170,.8);
+  animation: ring 2.6s ease-out infinite;
+}
+.marker__label {
+  font: 800 .78rem/1.1 var(--font-ui); color: #fff8e6; text-align: center; white-space: nowrap;
+  padding: .3em .7em; border-radius: 99px; background: rgba(15,22,24,.72); border: 1px solid rgba(244,201,93,.6);
+  box-shadow: 0 4px 10px rgba(0,0,0,.3); transition: transform .2s, background .2s;
+}
+.marker__label small { display: block; font-size: .66rem; opacity: .75; letter-spacing: .1em; text-transform: uppercase; }
+.marker:hover .marker__orb, .marker.is-near .marker__orb { transform: scale(1.18); }
+.marker:hover .marker__label, .marker.is-near .marker__label { transform: translateY(-3px); background: rgba(63,179,163,.85); }
+.marker.is-done .marker__orb { background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.9), rgba(142,232,214,.65) 45%, rgba(142,232,214,0) 72%); }
+.marker.is-done .marker__label::after { content: " ✔"; color: var(--gold); }
+.marker:focus-visible .marker__label { outline: 3px solid var(--sprite); outline-offset: 2px; }
+@keyframes orb { 50% { transform: translateY(-6px); } }
+@keyframes ring { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.9); opacity: 0; } }
+
+/* the walk target marker */
+.target { position: absolute; width: 26px; height: 12px; translate: -50% -50%; border: 2px solid var(--sprite); border-radius: 50%; pointer-events: none; animation: target .6s ease-out forwards; box-shadow: 0 0 12px var(--sea-glow); }
+@keyframes target { from { transform: scale(1.8); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1); opacity: .0; } }
+
+/* ---------- HUD ---------- */
+.hud { position: fixed; left: 14px; bottom: 14px; z-index: 40; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap;
+  font: 700 .78rem var(--font-ui); color: #f8f1df; }
+.hud__keys { padding: .5rem .8rem; border-radius: 12px; background: rgba(14,22,24,.75); border: 1px solid rgba(255,255,255,.18); }
+.enter-prompt {
+  all: unset; position: fixed; z-index: 30; translate: -50% 0; cursor: pointer;
+  font: 800 .9rem var(--font-ui); color: var(--ink); padding: .55em 1em; border-radius: 12px;
+  background: linear-gradient(180deg, #fffaf0, var(--parchment)); border: 2px solid var(--gold-deep);
+  box-shadow: 0 8px 20px rgba(0,0,0,.35); animation: promptIn .3s cubic-bezier(.3,1.6,.5,1);
+}
+.enter-prompt:hover { filter: brightness(1.05); transform: translateY(-2px); }
+@keyframes promptIn { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+
+/* ---------- ZONE (inside a place) ---------- */
+.zone { position: fixed; inset: 0; z-index: 60; clip-path: circle(0 at var(--px, 50%) var(--py, 50%)); transition: clip-path .9s cubic-bezier(.6,0,.3,1); }
+.zone.is-open { clip-path: circle(150vmax at var(--px, 50%) var(--py, 50%)); }
+.zone canvas { position: absolute; inset: 0; }
+.zone::after { /* a soft vignette so text pops */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.35)), radial-gradient(120% 90% at 30% 60%, transparent 50%, rgba(0,0,0,.35));
+}
+.zone__panel {
+  position: absolute; z-index: 2; right: clamp(14px, 4vw, 60px); top: 50%; translate: 0 -50%;
+  width: min(560px, 92vw); max-height: 78vh; overflow: auto;
+  opacity: 0; transform: translateX(30px) rotate(1deg); transition: opacity .5s .45s, transform .6s .45s cubic-bezier(.3,1.4,.5,1);
+}
+.zone.is-open .zone__panel { opacity: 1; transform: none; }
+.zone__panel:focus { outline: none; }
+.zone__mascot { position: absolute; left: 12%; bottom: 9%; z-index: 2; width: 110px; height: 138px; }
+.zone__bottle { position: absolute; z-index: 2; }
+.zone__back { position: absolute; z-index: 3; left: 14px; top: 14px; }
+.zone__credit { position: absolute; z-index: 2; left: 14px; bottom: 10px; margin: 0; font: 600 .72rem var(--font-ui); color: rgba(255,255,255,.85); text-shadow: 0 1px 3px #000; }
+.zone__credit a { color: #fff; }
+
+/* ---------- intro dialog ---------- */
+.intro { max-width: min(92vw, 560px); }
+.intro .parchment { padding: 2rem; }
+.intro__how { padding-left: 0; list-style: none; display: grid; gap: .45rem; margin: 1rem 0 1.4rem; font-size: 1rem; }
+
+@media (max-width: 700px) {
+  .hud__keys { display: none; }
+  .zone__panel { top: auto; bottom: 12px; translate: 0 0; right: 4vw; max-height: 62vh; }
+  .zone__mascot { left: 6%; top: 16%; bottom: auto; width: 80px; height: 100px; }
+  .plate__role { display: none; }
+}
