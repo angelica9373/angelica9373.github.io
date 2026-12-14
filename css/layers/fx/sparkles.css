@@ -1,0 +1,19 @@
+/* FX: sparkles. Twinkling stars in the background + a sparkle cursor trail (js/main.js). */
+[data-fx~="sparkles"] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 12% 22%, #fff, transparent),
+    radial-gradient(2px 2px at 78% 12%, #fff, transparent),
+    radial-gradient(3px 3px at 42% 68%, #fff, transparent),
+    radial-gradient(2px 2px at 88% 72%, #fff, transparent),
+    radial-gradient(2px 2px at 25% 85%, #fff, transparent),
+    radial-gradient(3px 3px at 60% 35%, #fff, transparent);
+  animation: fx-twinkle 3.5s ease-in-out infinite alternate;
+}
+[data-fx~="sparkles"] .eyebrow::before { content: "✦ "; color: var(--c-accent); }
+.fx-spark {
+  position: fixed; pointer-events: none; z-index: 300; font-size: 14px;
+  color: var(--c-accent); animation: fx-spark 700ms ease-out forwards;
+}
+@keyframes fx-twinkle { from { opacity: .35; } to { opacity: 1; } }
+@keyframes fx-spark { to { transform: translateY(18px) scale(.2) rotate(90deg); opacity: 0; } }

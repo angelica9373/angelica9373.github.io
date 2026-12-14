@@ -1,0 +1,23 @@
+/* LAYOUT: Y2K
+   Bubbly pill shapes, glossy frosted cards, chunky offset shadows. */
+[data-layout="y2k"] {
+  --radius: 28px;
+  --radius-btn: 999px;
+  --border-w: 2px;
+  --shadow: 5px 5px 0 var(--c-border);
+  --shadow-hover: 8px 8px 0 var(--c-accent-2);
+  --card-blur: 14px;
+  --photo-radius: 42% 58% 55% 45% / 48% 42% 58% 52%; /* blob */
+  --gap: 1.75rem;
+}
+/* glossy shine across the top of cards */
+[data-layout="y2k"] .card { position: relative; overflow: hidden; }
+[data-layout="y2k"] .card > * { position: relative; z-index: 1; }
+[data-layout="y2k"] .card::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 45%;
+  background: linear-gradient(180deg, rgb(255 255 255 / .55), transparent);
+  pointer-events: none;
+}
+[data-layout="y2k"] .hero__photo img { animation: y2k-float 6s ease-in-out infinite; }
+[data-layout="y2k"] .stats div { border: var(--border-w) solid var(--c-border); }
+@keyframes y2k-float { 50% { transform: translateY(-12px) rotate(2deg); } }

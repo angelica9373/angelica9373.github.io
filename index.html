@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<!--
+  STYLE MIXER: change these 4 attributes to remix the whole site.
+  data-type   = fonts + text treatment     (css/layers/type/)
+  data-color  = palette + backgrounds      (css/layers/color/)
+  data-layout = shapes, borders, spacing   (css/layers/layout/)
+  data-fx     = effects, space-separated   (css/layers/fx/)  e.g. "sparkles grain"
+  Preview combos live by adding ?remix to the URL.
+-->
+<html lang="en"
+      data-type="y2k"
+      data-color="y2k"
+      data-layout="y2k"
+      data-fx="sparkles grain marquee reveal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Angelica Mora | Financial Data Analyst</title>
+  <meta name="description" content="Evolving through every project.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+
+  <!-- Fonts: add any Google Fonts your type layers need here -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Space+Grotesk:wght@400;500;700&family=VT323&display=swap">
+
+  <!-- Order matters: tokens (defaults) -> base (structure) -> layers (overrides) -->
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layers.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="nav container" aria-label="Main">
+      <a class="nav__logo" href="#top">angelica.mora</a>
+      <ul class="nav__links">
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#experience">Experience</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="https://www.linkedin.com/in/angelica-mora1" target="_blank" rel="noopener">LinkedIn</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero container" id="top">
+      <div class="hero__text">
+        <p class="eyebrow">Aspiring Financial Data Specialist</p>
+        <h1 class="hero__title">Hey! I'm <span class="highlight">Angelica Mora</span></h1>
+        <p class="hero__lede">I analyze data to uncover insights that drive smarter financial and strategic decisions.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="#projects">Projects</a>
+          <a class="btn btn--ghost" href="assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
+        </div>
+      </div>
+      <figure class="hero__photo">
+        <!-- PLACEHOLDER: replace assets/headshot.svg with your photo (e.g. headshot.jpg) and update src -->
+        <img src="assets/headshot.svg" alt="Portrait of Angelica Mora" width="420" height="420">
+      </figure>
+    </section>
+
+    <!-- TOOLS MARQUEE (replaces the Framer logo row) -->
+    <section class="marquee" aria-label="Tools I use">
+      <div class="marquee__track">
+        <ul class="marquee__list">
+          <li>Excel</li><li>SQL</li><li>Tableau</li><li>Power BI</li><li>Python</li>
+          <li>R</li><li>SAP</li><li>Forecast Pro</li><li>Notion</li><li>Glide</li>
+        </ul>
+        <ul class="marquee__list" aria-hidden="true">
+          <li>Excel</li><li>SQL</li><li>Tableau</li><li>Power BI</li><li>Python</li>
+          <li>R</li><li>SAP</li><li>Forecast Pro</li><li>Notion</li><li>Glide</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="section container" id="projects">
+      <h2 class="section__title">Projects</h2>
+      <div class="card-grid">
+        <article class="card reveal">
+          <p class="card__tag">IT Consulting</p>
+          <h3 class="card__title">Tuffy IT Solutions</h3>
+          <p>Redesigned a hotel's manual conference room booking system as part of a student IT consulting project.</p>
+          <dl class="stats">
+            <div><dt>3-yr ROI (est.)</dt><dd>36.14%</dd></div>
+            <div><dt>Booking revenue (proj.)</dt><dd>+25–30%</dd></div>
+          </dl>
+          <a class="card__link" href="https://angelicamora.framer.website/projects/tuffyitsolutions-case-study" target="_blank" rel="noopener">See full breakdown</a>
+        </article>
+
+        <article class="card reveal">
+          <p class="card__tag">Database Design</p>
+          <h3 class="card__title">Campus Threadz</h3>
+          <p>Developed a scalable database solution to help Campus Threadz unify operations across in-store and online channels.</p>
+          <dl class="stats">
+            <div><dt>Data redundancy</dt><dd>−50%</dd></div>
+            <div><dt>Inventory accuracy</dt><dd>+90%</dd></div>
+          </dl>
+          <a class="card__link" href="https://angelicamora.framer.website/projects/campus-threadz-inventory-sales-database" target="_blank" rel="noopener">See full breakdown</a>
+        </article>
+
+        <article class="card reveal">
+          <p class="card__tag">Power BI</p>
+          <h3 class="card__title">Vendor Risk &amp; Compliance</h3>
+          <p>A Power BI dashboard that helps track vendor insurance compliance and risk across multiple properties.</p>
+          <dl class="stats">
+            <div><dt>High-risk vendors</dt><dd>70</dd></div>
+            <div><dt>Vendors in compliance</dt><dd>18%</dd></div>
+          </dl>
+          <a class="card__link" href="https://angelicamora.framer.website/projects/vendor-risk-compliance---multi-property-tracker" target="_blank" rel="noopener">See full breakdown</a>
+        </article>
+
+        <article class="card reveal">
+          <p class="card__tag">Machine Learning</p>
+          <h3 class="card__title">Predicting Chronic Kidney Disease</h3>
+          <p>Developed a machine learning solution to predict chronic kidney disease using clinical data from 400 patients.</p>
+          <dl class="stats">
+            <div><dt>Decision tree accuracy</dt><dd>100%</dd></div>
+            <div><dt>k-NN error rate</dt><dd>4%</dd></div>
+          </dl>
+          <a class="card__link" href="https://angelicamora.framer.website/projects/predicting-chronic-kidney-disease:-a-machine-learning-approach" target="_blank" rel="noopener">See full breakdown</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- ABOUT + SKILLS -->
+    <section class="section container about" id="about">
+      <div class="about__text reveal">
+        <h2 class="section__title">About</h2>
+        <p>Aspiring Financial Data Specialist and expert in Data Analytics &amp; Financial Insights with practical experience from internships and academic projects. Expertise extends to Excel, SQL and Tableau, enabling her to create data-driven solutions &amp; strategic financial insights. Currently working towards an FP&amp;A specialization.</p>
+      </div>
+      <div class="about__skills reveal">
+        <h3 class="subhead">Skills</h3>
+        <ul class="chips">
+          <li>Advanced Excel</li><li>SQL</li><li>Tableau</li><li>Forecast Pro</li><li>SAP</li>
+          <li>Python</li><li>R</li><li>NLP for Market Sentiment</li>
+          <li>Machine Learning Fundamentals</li><li>Data Storytelling</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- EXPERIENCE -->
+    <section class="section container" id="experience">
+      <h2 class="section__title">Experience</h2>
+      <ol class="timeline">
+        <li class="reveal"><span class="timeline__date">Sep 2025 – Present</span><strong>Business Analyst</strong><span>Heritage Grocers Group</span></li>
+        <li class="reveal"><span class="timeline__date">Aug – Sep 2025</span><strong>Risk Management Intern</strong><span>Western National Group</span></li>
+        <li class="reveal"><span class="timeline__date">Jan 2024 – May 2025</span><strong>Supplemental Instructor, Economics</strong><span>CSU Fullerton</span></li>
+        <li class="reveal"><span class="timeline__date">Jul – Sep 2024</span><strong>Web3 Security Data Analytics Extern</strong><span>Webacy</span></li>
+        <li class="reveal"><span class="timeline__date">Jun – Sep 2024</span><strong>Health Data &amp; Analytics Intern</strong><span>Broadstreet Institute</span></li>
+        <li class="reveal"><span class="timeline__date">Feb – Apr 2024</span><strong>Market Research &amp; Analytics Extern</strong><span>Mobalytics</span></li>
+      </ol>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section container" id="faq">
+      <h2 class="section__title">FAQ</h2>
+      <div class="faq">
+        <details class="reveal">
+          <summary>What has been your proudest achievement?</summary>
+          <p>Your answer here.</p>
+        </details>
+        <details class="reveal">
+          <summary>How do you approach learning new tools or topics?</summary>
+          <p>Your answer here.</p>
+        </details>
+        <details class="reveal">
+          <summary>What's a challenge you overcame in a project?</summary>
+          <p>Your answer here.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="section container contact" id="contact">
+      <h2 class="section__title">Let's connect</h2>
+      <div class="btn-row">
+        <a class="btn btn--primary" href="mailto:angelica.mora9373@gmail.com">Email me</a>
+        <a class="btn btn--ghost" href="https://www.linkedin.com/in/angelica-mora1" target="_blank" rel="noopener">LinkedIn</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <p>© <span data-year>2026</span> Angelica Mora · Evolving through every project.</p>
+  </footer>
+
+  <script src="js/main.js" defer></script>
+</body>
+</html>

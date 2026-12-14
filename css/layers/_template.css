@@ -1,0 +1,10 @@
+/* TEMPLATE: copy this into type/, color/, layout/ or fx/,
+   rename "mystyle", then @import it in css/layers.css.
+   Only set the variables you want to change (see css/tokens.css for all of them).
+   Swap [data-type=...] for [data-color=...], [data-layout=...] or [data-fx~=...]. */
+[data-type="mystyle"] {
+  /* --font-display: "Some Font", serif; */
+  /* --heading-transform: uppercase; */
+}
+/* You can also target any element for one-off tweaks: */
+/* [data-type="mystyle"] .hero__title { font-style: italic; } */

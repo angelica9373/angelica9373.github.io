@@ -1,0 +1,25 @@
+/* =========================================================
+   LAYER REGISTRY: every style layer is imported here.
+   Layers only kick in when <html> has the matching attribute,
+   so importing many at once is safe.
+
+   To add a new layer:
+   1. copy css/layers/_template.css into the right folder
+   2. add one @import line below
+   3. set the attribute on <html> in index.html
+   ========================================================= */
+
+/* TYPE */
+@import url("layers/type/y2k.css");
+
+/* COLOR */
+@import url("layers/color/y2k.css");
+
+/* LAYOUT */
+@import url("layers/layout/y2k.css");
+
+/* FX (stackable: data-fx="sparkles grain marquee reveal") */
+@import url("layers/fx/sparkles.css");
+@import url("layers/fx/grain.css");
+@import url("layers/fx/marquee.css");
+@import url("layers/fx/reveal.css");

@@ -1,0 +1,5 @@
+/* FX: marquee. Scrolls the tools strip infinitely. */
+[data-fx~="marquee"] .marquee__list + .marquee__list { display: flex; }
+[data-fx~="marquee"] .marquee__track { animation: fx-marquee 28s linear infinite; }
+[data-fx~="marquee"] .marquee:hover .marquee__track { animation-play-state: paused; }
+@keyframes fx-marquee { to { transform: translateX(-50%); } }

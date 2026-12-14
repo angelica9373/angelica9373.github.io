@@ -1,0 +1,17 @@
+/* TYPE: Y2K
+   Chunky wide display font, grotesk body, pixel mono accents.
+   Fonts are loaded in index.html <head>. */
+[data-type="y2k"] {
+  --font-display: "Unbounded", system-ui, sans-serif;
+  --font-body: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "VT323", ui-monospace, monospace;
+  --heading-weight: 900;
+  --heading-tracking: -0.03em;
+  --heading-leading: 1;
+  --fs-base: 1.075rem;
+}
+/* pixel font reads small, so bump it up */
+[data-type="y2k"] .eyebrow,
+[data-type="y2k"] .card__tag,
+[data-type="y2k"] .timeline__date { font-size: 1.15rem; letter-spacing: .06em; }
+[data-type="y2k"] .marquee__list { font-size: 1.6rem; }

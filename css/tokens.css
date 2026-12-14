@@ -1,0 +1,54 @@
+/* =========================================================
+   TOKENS: the default values every layer can override.
+   base.css only ever reads these variables, so any layer
+   that sets them restyles the whole site.
+   ========================================================= */
+:root {
+  /* ---- TYPE (overridden by css/layers/type/*) ---- */
+  --font-display: system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --fs-base: 1.0625rem;
+  --fs-hero: clamp(2.5rem, 7vw, 5.5rem);
+  --fs-h2: clamp(1.75rem, 4vw, 3rem);
+  --fs-h3: 1.25rem;
+  --heading-weight: 700;
+  --heading-transform: none;
+  --heading-tracking: -0.02em;
+  --heading-leading: 1.05;
+  --body-leading: 1.6;
+
+  /* ---- COLOR (overridden by css/layers/color/*) ---- */
+  --c-bg: #ffffff;
+  --c-bg-image: none;            /* gradients, patterns, images */
+  --c-surface: #f4f4f5;          /* cards, chips */
+  --c-surface-2: #e4e4e7;
+  --c-text: #18181b;
+  --c-muted: #52525b;
+  --c-accent: #2563eb;           /* primary buttons, links */
+  --c-accent-text: #ffffff;      /* text on accent */
+  --c-accent-2: #db2777;         /* secondary pop */
+  --c-border: #18181b;
+  --c-highlight: var(--c-accent); /* the hero name */
+  --c-header-bg: rgb(255 255 255 / 0.8);
+
+  /* ---- LAYOUT / SHAPE (overridden by css/layers/layout/*) ---- */
+  --maxw: 1120px;
+  --gutter: clamp(1rem, 4vw, 2rem);
+  --section-pad: clamp(4rem, 10vw, 7rem);
+  --gap: 1.5rem;
+  --radius: 12px;
+  --radius-btn: 999px;
+  --border-w: 1px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-hover: 0 8px 24px rgb(0 0 0 / 0.12);
+  --card-blur: 0px;              /* >0 gives frosted glass */
+  --card-cols: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  --hero-cols: 1.3fr 1fr;
+  --photo-radius: 50%;
+  --tilt: 0deg;                  /* rotate cards for a scrapbook feel */
+
+  /* ---- MOTION ---- */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --speed: 250ms;
+}
