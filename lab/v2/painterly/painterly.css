@@ -1,0 +1,67 @@
+/* ============================================================
+   STYLE D — painterly, refined. Oil paintings behind ink panels.
+   ============================================================ */
+html { scroll-behavior: smooth; }
+.bg { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
+body::before { /* darken edges so the type always reads */
+  content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(120% 95% at 50% 45%, rgba(0,0,0,0) 45%, rgba(5,9,7,.55)), linear-gradient(180deg, rgba(5,9,7,.25), rgba(5,9,7,0) 30%, rgba(5,9,7,.25));
+}
+
+/* rail */
+.rail { --rail-x: 34px; position: fixed; z-index: 20; left: 0; top: 92px; bottom: 40px; width: 70px; }
+.rail__line { position: absolute; left: var(--rail-x); top: 0; bottom: 0; width: 1px; background: var(--gold-faint); }
+.rail__line i { position: absolute; left: 0; top: 0; width: 1px; height: 0; background: var(--gold); box-shadow: 0 0 8px rgba(214,180,104,.7); }
+.rail__stops { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
+.rail__stops li { position: absolute; left: var(--rail-x); translate: -50% -50%; }
+.rail__stops a {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; text-decoration: none;
+  font: italic 500 .8rem var(--display); color: var(--paper-dim); background: rgba(10,16,13,.75); border: 1px solid var(--gold-faint); transition: .3s var(--ease);
+}
+.rail__stops a:hover { color: var(--paper); border-color: var(--gold); transform: scale(1.12); }
+.rail__stops li.is-found a { color: var(--ink); background: var(--gold); border-color: var(--gold); }
+.rail__stops li.is-here a { box-shadow: 0 0 0 4px rgba(150,255,165,.2), 0 0 16px var(--green-light); }
+.rail__stops .tip { position: absolute; left: 34px; top: 50%; translate: 0 -50%; white-space: nowrap; pointer-events: none; opacity: 0; font: 500 1rem var(--display); color: var(--paper); text-shadow: 0 1px 6px #000; transition: opacity .3s; }
+.rail__stops li:hover .tip { opacity: 1; }
+.rail__sprout .whisper { left: 0; translate: 0 -4px; }
+.rail__sprout { position: absolute; left: calc(var(--rail-x) + 6px); top: 0; transition: transform .15s linear; }
+
+/* chapters */
+main { position: relative; z-index: 10; }
+.chapter { min-height: 100vh; display: grid; align-items: center; padding: 110px clamp(18px, 6vw, 96px) 110px calc(90px + 2vw); position: relative; }
+.chapter > .panel { width: min(720px, 100%); opacity: 0; transform: translateY(40px); transition: opacity 1s var(--ease), transform 1.1s var(--ease); }
+.chapter.is-in > .panel { opacity: 1; transform: none; }
+.chapter:nth-of-type(odd) > .panel { justify-self: end; }
+.chapter--about > .panel, .chapter--projects > .panel { width: min(1080px, 100%); justify-self: center !important; }
+.chapter__credit { position: absolute; right: 18px; bottom: 14px; margin: 0; font: italic 400 .88rem var(--display); color: rgba(239,231,212,.8); text-shadow: 0 1px 4px #000; }
+.chapter__credit a { text-decoration-color: var(--gold-line); }
+
+/* hero */
+.chapter--hero { justify-items: center; text-align: center; padding-left: clamp(18px, 6vw, 96px); }
+.hero { max-width: 900px; text-shadow: 0 2px 30px rgba(0,0,0,.55); }
+.hero__kicker { color: var(--gold); }
+.hero__name { font: 500 clamp(3.4rem, 10vw, 8.6rem)/.92 var(--display); margin: .3rem 0 1.2rem; letter-spacing: -.01em; }
+.hero__name em { font-style: italic; color: var(--glow); text-shadow: 0 0 40px rgba(150,255,165,.35); }
+.hero__lede { font: italic 400 clamp(1.2rem, 2.2vw, 1.55rem)/1.45 var(--display); max-width: 34ch; margin: 0 auto 1.6rem; color: var(--paper); }
+.hero__ctas { justify-content: center; }
+.hero > * { animation: heroIn 1.4s var(--ease) both; }
+.hero > :nth-child(2) { animation-delay: .15s; } .hero > :nth-child(3) { animation-delay: .3s; } .hero > :nth-child(4) { animation-delay: .45s; }
+@keyframes heroIn { from { opacity: 0; transform: translateY(20px); filter: blur(8px); } }
+.hero__scroll { position: absolute; bottom: 26px; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: .5rem; font: 600 .6rem var(--ui); letter-spacing: .4em; text-transform: uppercase; color: var(--paper-dim); }
+.hero__scroll span { width: 1px; height: 46px; background: linear-gradient(var(--gold), transparent); animation: scrollCue 2.2s var(--ease) infinite; transform-origin: top; }
+@keyframes scrollCue { 0% { transform: scaleY(0); } 60% { transform: scaleY(1); opacity: 1; } 100% { opacity: 0; } }
+
+.chapter--contact .bottle { left: calc(90px + 8vw); bottom: 14%; }
+
+.foot { position: relative; z-index: 10; padding: 3rem clamp(18px, 6vw, 96px) 2.4rem calc(90px + 2vw); background: linear-gradient(180deg, transparent, var(--ink) 35%); }
+.foot ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .6rem 1.4rem; }
+.foot li { font: 400 1rem/1.35 var(--display); color: var(--paper-dim); }
+.foot li em { color: var(--paper); }
+.foot__small { font-size: .75rem; color: var(--paper-dim); margin-top: 1.6rem; }
+
+@media (max-width: 700px) {
+  .rail { --rail-x: 16px; width: 34px; }
+  .rail__sprout { width: 30px; height: 45px; left: 10px; }
+  .rail__stops a { width: 20px; height: 20px; font-size: .62rem; }
+  .chapter { padding: 96px 14px 90px 44px; }
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Angelica Mora | Financial Data Analyst</title>
+  <meta name="description" content="Angelica Mora, Financial Data Analyst. A portfolio told through oil paintings.">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/v2.css">
+  <link rel="stylesheet" href="painterly.css">
+</head>
+<body>
+  <canvas id="bg" class="bg" aria-hidden="true"></canvas>
+
+  <a class="mark" href="#top" aria-label="Angelica Mora, back to top">
+    <span><span class="mark__name">Angelica Mora</span><span class="mark__role">Financial Data Analyst</span></span>
+  </a>
+
+  <!-- the hairline the sprout walks down -->
+  <nav class="rail" aria-label="Chapters">
+    <span class="rail__line"><i id="railDone"></i></span>
+    <ol class="rail__stops" id="stops"></ol>
+    <div class="sprout-host rail__sprout" id="sprout"></div>
+  </nav>
+
+  <main id="chapters">
+    <section class="chapter chapter--hero is-in" id="top" data-art="home">
+      <div class="hero">
+        <p class="ch-kicker hero__kicker"></p>
+        <h1 class="hero__name"></h1>
+        <p class="hero__lede"></p>
+        <div class="contact-row hero__ctas">
+          <a class="cta" href="#about">Begin the journey</a>
+          <a class="cta cta--ghost" href="../../../assets/resume.pdf" target="_blank" rel="noopener">Résumé</a>
+        </div>
+      </div>
+      <p class="hero__scroll" aria-hidden="true"><span></span>Scroll</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="mini">The paintings</p>
+    <ul id="credits"></ul>
+    <p class="foot__small">All paintings public domain, from museum Open Access collections. Gallery illustrations are placeholders. <a href="../../">← Back to the lab</a></p>
+  </footer>
+
+  <script type="module" src="painterly.js"></script>
+</body>
+</html>
