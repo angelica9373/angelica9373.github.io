@@ -358,7 +358,7 @@ const QUAD_FRAG = /* glsl */ `
       float g = glyph(idx, local);
       vec3 edgeC = mix(cMint, cEmber, uWarm);
       vec3 ink = mix(cBone * (0.6 + 0.5 * b), edgeC, mint);
-      col += ink * g * (0.75 + 0.5 * b + mint * 0.6) * (0.3 + 0.7 * calm);
+      col += ink * g * (0.75 + 0.5 * b + mint * 0.6) * (0.16 + 0.84 * calm);
     } else {
       float wb = clamp(water, 0.0, 1.0);
       float wi = floor(wb * ${SETS.water.length}.0);
@@ -537,6 +537,8 @@ export class Deep {
     U.uZone.value.set(...zones);
     U.uFloor.value = floor;
     U.uScroll.value = scrollY / H;
+    if (this._lastScroll !== undefined) this.scrollKick = Math.min(1, (this.scrollKick || 0) + Math.abs(scrollY - this._lastScroll) / H);
+    this._lastScroll = scrollY;
     this.zones = zones; this.floor = floor;
     const toUv = (r, v) => v.set(r.left / W, 1 - r.bottom / H, r.right / W, 1 - r.top / H);
     if (slot) { toUv(slot.rect, U.uSlot.value); U.uSlotKind.value = slot.kind; U.uSlotP.value = slot.p; U.uSlotA.value = slot.a; }
@@ -648,45 +650,40 @@ export class Deep {
 
   _swim(dt) {
     const t = this.time, d = this.depth;
-    const free = this.freeRect();
-    // a slow, wide loop inside the open water (screen space), turned into world space
+    // the ray roams the whole screen. When there's a big stretch of open water
+    // it keeps to it; otherwise it keeps roaming behind the words (dimmed
+    // there by the glyph pass) instead of leaving, so it stays with you as you scroll.
+    const span = (this.baseScale * 2.7) / ((this.screenToWorld(this.W, 0).x - this.screenToWorld(0, 0).x) / this.W);
+    const bar = 64, up = span * 0.24, down = span * 0.66;
+    let free = this.freeRect();
+    const room = Math.min(free.right - free.left, (free.bottom - free.top) * 1.6);
+    const roomy = room > span * 1.1;
+    if (!roomy) free = { left: 0, top: bar, right: this.W, bottom: this.H };
     const cx = (free.left + free.right) / 2, cy = (free.top + free.bottom) / 2;
-    const rx = (free.right - free.left) * 0.22, ry = (free.bottom - free.top) * 0.16;
-    let sx = cx + Math.sin(t * 0.16) * rx, sy = cy + Math.sin(t * 0.23 + 1.2) * ry;
+    const rx = Math.max(0, (free.right - free.left) / 2 - span * 0.45), ry = Math.max(0, (free.bottom - free.top) / 2 - span * 0.42);
+    let sx = cx + Math.sin(t * 0.13) * rx * (0.75 + 0.25 * Math.sin(t * 0.05)), sy = cy + Math.sin(t * 0.19 + 1.2) * ry;
     let goal = this.screenToWorld(sx, sy);
 
-    // drift toward a tap (or a resting cursor on desktop), then return to the path
+    // drift toward a tap, or follow the cursor on desktop
     let pull = 0;
     if (this.attract && t < this.attract.until) { goal.x = this.attract.x; goal.z = this.attract.z; pull = 1; }
     else if (this.pointer) {
-      // desktop: the ray follows the cursor (still kept off the text below)
       const pw = this.screenToWorld(this.pointer.x, this.pointer.y);
       goal.x = pw.x; goal.z = pw.z; pull = 0.5;
     }
-    // never let the goal sit over text: clamp it into the free rect (with a margin for the wings)
+    // keep the goal on screen (and in the open water when there is room)
     const gs = this.worldToScreen(goal);
-    const span = (this.baseScale * 2.7) / ((this.screenToWorld(this.W, 0).x - this.screenToWorld(0, 0).x) / this.W);
-    const mx = Math.min(span * 0.5, (free.right - free.left) / 2), my = Math.min(span * 0.28, (free.bottom - free.top) / 2);
+    const mx = Math.min(span * 0.5, (free.right - free.left) / 2);
     gs.x = Math.max(free.left + mx, Math.min(free.right - mx, gs.x));
-    // nose-up: the head and fins need a little room above, the tail more below
-    const up = span * 0.24, down = span * 0.66;
     gs.y = free.bottom - free.top > up + down ? Math.max(free.top + up, Math.min(free.bottom - down, gs.y)) : (free.top + free.bottom) / 2 - (down - up) / 2;
-    // no open water big enough on screen (a phone mid-section): the ray swims out of
-    // view rather than over the words, and comes back at the next stretch of open water
-    const room = Math.min(free.right - free.left, (free.bottom - free.top) * 2.2);
-    this.parked = pull < 1 && room < span * 0.8;
-    if (this.parked) {
-      const above = free.top + (free.bottom - free.top) / 2 < this.H / 2;
-      gs.y = above ? -span * 0.9 : this.H + span * 0.5;
-      gs.x = this.worldToScreen(this.pos).x;
-    }
+    this.parked = false;
     goal = this.screenToWorld(gs.x, gs.y);
     if (!this._placed) { this.pos.set(goal.x, this.pos.y, goal.z); this._placed = true; }
 
     // steer: a gentle seek with a cruising speed; mantas glide, so it's slow
     const to = goal.clone().sub(this.pos); to.y = 0;
     const dist = to.length();
-    const cruise = (this.parked ? 2.4 : pull ? 1.15 : 0.55) * this.baseScale;
+    const cruise = (pull ? 1.15 : 0.6 + 0.5 * (this.scrollKick || 0)) * this.baseScale;
     const desired = to.normalize().multiplyScalar(Math.min(cruise, dist * 0.9));
     this.vel.x = damp(this.vel.x, desired.x, 1.1, dt);
     this.vel.z = damp(this.vel.z, desired.z, 1.1, dt);
@@ -711,7 +708,8 @@ export class Deep {
     this.ray.scale.setScalar(s);
 
     // wingbeats: a few slow strokes, then a long glide; faster when it has somewhere to be
-    const effort = THREE.MathUtils.clamp(sp / (0.6 * this.baseScale), 0, 1);
+    this.scrollKick = Math.max(0, (this.scrollKick || 0) - dt * 0.8);
+    const effort = Math.max(THREE.MathUtils.clamp(sp / (0.6 * this.baseScale), 0, 1), this.scrollKick || 0);
     const cycle = (Math.sin(t * 0.35) + 1) / 2;                 // 0 glide .. 1 stroke
     const flap = 0.05 + 0.16 * Math.max(cycle * cycle, effort * 0.8);
     this.rayU.uFlap.value = damp(this.rayU.uFlap.value, flap, 1.5, dt);
