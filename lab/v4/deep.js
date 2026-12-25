@@ -701,7 +701,7 @@ export class Deep {
     const upp = (b.x - a.x) / this.W;
     // ray spans 2.6 units wide, ~1.15 deep (+ tail); fit it with room to move
     const span = Math.min(fw * 0.86, fh * 1.9, 560);
-    this.baseScale = (span * upp) / 2.7;
+    this.baseScale = (span * upp) / 2.7 * 0.62;   // a smaller, nimbler ray
   }
 
   _bindInput() {
@@ -776,7 +776,8 @@ export class Deep {
     const shaping = this.shape && this.spot;
     if (shaping) cx = this.spot.x < this.W / 2 ? this.W * 0.72 : this.W * 0.28;
     const rx = shaping ? this.W * 0.1 : Math.max(0, (free.right - free.left) / 2 - span * 0.45), ry = Math.max(0, (free.bottom - free.top) / 2 - span * 0.42);
-    let sx = cx + Math.sin(t * 0.13) * rx * (0.75 + 0.25 * Math.sin(t * 0.05)), sy = cy + Math.sin(t * 0.19 + 1.2) * ry;
+    // a slow figure 8 across the water, so it moves in every direction
+    let sx = cx + Math.sin(t * 0.17) * rx, sy = cy + Math.sin(t * 0.34) * ry * 0.85;
     let goal = this.screenToWorld(sx, sy);
 
     // drift toward a tap, or follow the cursor on desktop
@@ -799,9 +800,12 @@ export class Deep {
     // steer: a gentle seek with a cruising speed; mantas glide, so it's slow
     const to = goal.clone().sub(this.pos); to.y = 0;
     const dist = to.length();
-    const cruise = (pull ? 1.7 : 0.6 + 0.5 * (this.scrollKick || 0)) * this.baseScale;
-    const k = pull ? 1.6 : 1.1;
-    const desired = to.normalize().multiplyScalar(Math.min(cruise, Math.max(0, dist - (pull ? 0.25 * this.baseScale : 0)) * 0.9));
+    // speeds in screen terms, so a smaller ray still keeps up with the cursor
+    const ww = this.screenToWorld(this.W, this.H / 2).x - this.screenToWorld(0, this.H / 2).x;
+    const roamV = (0.07 + 0.05 * (this.scrollKick || 0)) * ww;
+    const cruise = pull ? 0.8 * ww : roamV;
+    const k = pull ? 3.6 : 1.3;
+    const desired = to.normalize().multiplyScalar(Math.min(cruise, Math.max(0, dist - (pull ? 0.02 * ww : 0)) * (pull ? 2.6 : 1.6)));
     this.vel.x = damp(this.vel.x, desired.x, k, dt);
     this.vel.z = damp(this.vel.z, desired.z, k, dt);
     this.pos.addScaledVector(this.vel, dt);
@@ -810,20 +814,19 @@ export class Deep {
     // heading: mostly nose-up (we look down on it swimming forward while the water
     // slides past), easing a little into sideways drift. Turns fully toward a tap.
     const sp = Math.hypot(this.vel.x, this.vel.z);
-    let want = Math.PI + THREE.MathUtils.clamp(this.vel.x / Math.max(1e-3, cruise) * 0.55, -0.55, 0.55);
-    if (pull) {
-      // ease into facing where it's going; near the cursor it settles back nose-up
-      // (no snapping when it slows down)
-      const w = THREE.MathUtils.smoothstep(sp / Math.max(1e-3, cruise), 0.12, 0.6);
-      const to = Math.atan2(Math.sin(Math.atan2(this.vel.x, this.vel.z) - want), Math.cos(Math.atan2(this.vel.x, this.vel.z) - want));
-      want += to * w;
+    // the body turns along its path in any direction; when it's nearly still it keeps its heading
+    let want = this.heading;
+    const w = THREE.MathUtils.smoothstep(sp / Math.max(1e-3, roamV), 0.15, 0.7);
+    if (w > 0) {
+      const to = Math.atan2(this.vel.x, this.vel.z) - this.heading;
+      want = this.heading + Math.atan2(Math.sin(to), Math.cos(to)) * w;
     }
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    const turn = THREE.MathUtils.clamp(diff * Math.min(1, dt * 1.4), -1.6 * dt, 1.6 * dt);
+    const turn = THREE.MathUtils.clamp(diff * Math.min(1, dt * 3.2), -4.0 * dt, 4.0 * dt);
     this.heading += turn;
     const rate = dt > 1e-4 ? -turn / dt : 0;
-    this.bank = damp(this.bank, THREE.MathUtils.clamp(rate * 0.3, -0.28, 0.28), 1.6, dt);
+    this.bank = damp(this.bank, THREE.MathUtils.clamp(rate * 0.22, -0.45, 0.45), 2.2, dt);
     this.rig.rotation.y = this.heading;
     this.bankG.rotation.z = this.bank;
     this.bankG.rotation.x = Math.sin(t * 0.4) * 0.04;
