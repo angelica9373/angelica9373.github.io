@@ -22,13 +22,12 @@
       <nav class="skip__menu" id="skipMenu" hidden aria-label="Sections">
         <ol>
           <li><a href="#top"><span>0 m</span>Surface</a></li>
-          <li class="is-soon"><span>40 m</span>About</li>
-          <li class="is-soon"><span>120 m</span>Experience</li>
-          <li class="is-soon"><span>260 m</span>Projects</li>
-          <li class="is-soon"><span>480 m</span>Tools</li>
-          <li class="is-soon"><span>1000 m</span>Contact</li>
+          <li><a href="#about"><span>40 m</span>About</a></li>
+          <li><a href="#experience"><span>120 m</span>Experience</a></li>
+          <li><a href="#projects"><span>260 m</span>Projects</a></li>
+          <li><a href="#tools"><span>480 m</span>Tools</a></li>
+          <li><a href="#contact"><span>1000 m</span>Contact</a></li>
         </ol>
-        <p class="skip__note">Prototype: only the first screen is built so far.</p>
       </nav>
     </div>
     <a class="bar__resume" href="../../assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
@@ -37,21 +36,148 @@
   <div class="depth" aria-hidden="true"><i class="depth__tick"></i><span class="depth__m"><b id="depthNow">0</b> m</span></div>
 
   <main>
-    <section class="hero" id="top" aria-labelledby="name">
+    <section class="hero" id="top" data-depth="0" aria-labelledby="name">
       <div class="hero__text" data-keepout>
         <h1 class="hero__name" id="name" aria-label="Angelica Mora"><span data-resolve>Angelica</span> <span data-resolve>Mora</span></h1>
         <p class="hero__role">Business Analyst, Operations Analytics</p>
         <p class="hero__line">I find the problem, then build the fix.</p>
         <div class="hero__actions">
           <a class="btn" href="../../assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
-          <a class="btn btn--quiet" href="#open-water">Dive in <span aria-hidden="true">↓</span></a>
+          <a class="btn btn--quiet" href="#about">Dive in <span aria-hidden="true">↓</span></a>
         </div>
       </div>
     </section>
 
-    <!-- Test stretch: open water down to 40 m, so the ray's depth light can be tried -->
-    <section class="open" id="open-water" aria-label="Open water">
-      <p class="open__note">40 m · About is the next build</p>
+    <div class="gap" aria-hidden="true"></div>
+
+    <section class="sec" id="about" data-depth="40" aria-labelledby="h-about">
+      <div class="sec__text" data-keepout>
+        <p class="sec__depth">040 m · About</p>
+        <h2 id="h-about" data-resolve>About</h2>
+        <p class="lead">I'm a business analyst in retail operations, working across business systems, analytics and AI automation.</p>
+        <p>I watch how work really happens, map a few solutions, try one and improve it with the people who use it.</p>
+        <p>I'm a first-generation college graduate, and I speak English and Spanish.</p>
+        <ul class="tags" aria-label="Focus areas">
+          <li>Business systems</li><li>Analytics</li><li>AI automation</li><li>English and Spanish</li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="gap" aria-hidden="true"></div>
+
+    <section class="sec" id="experience" data-depth="120" aria-labelledby="h-exp">
+      <div class="sec__text" data-keepout>
+        <p class="sec__depth">120 m · Experience</p>
+        <h2 id="h-exp" data-resolve>Experience</h2>
+        <ol class="roles">
+          <li><span class="roles__date">Sep 2025 – Present</span><strong>Business Analyst, Operations Analytics</strong><span>Heritage Grocers Group</span></li>
+          <li><span class="roles__date">Aug 2025 – Sep 2025</span><strong>Risk Management Intern</strong><span>Western National Group</span></li>
+          <li><span class="roles__date">Jan 2024 – May 2025</span><strong>Supplemental Instructor, Economics</strong><span>California State University, Fullerton</span></li>
+          <li><span class="roles__date">Jul 2024 – Sep 2024</span><strong>Web3 Security Data Analytics Extern</strong><span>Webacy</span></li>
+          <li><span class="roles__date">Jun 2024 – Sep 2024</span><strong>Data Analyst Intern, Health Analytics</strong><span>BroadStreet Institute</span></li>
+          <li><span class="roles__date">Feb 2024 – Apr 2024</span><strong>Market Insights and Strategy Extern</strong><span>Mobalytics</span></li>
+        </ol>
+        <p class="edu"><span class="roles__date">May 2025</span>BA in Business Administration, Business Analytics, with a minor in Finance. California State University, Fullerton.</p>
+      </div>
+    </section>
+
+    <div class="gap" aria-hidden="true"></div>
+
+    <section class="sec sec--projects" id="projects" data-depth="260" aria-labelledby="h-proj">
+      <div class="sec__text" data-keepout>
+        <p class="sec__depth">260 m · Projects</p>
+        <h2 id="h-proj" data-resolve>Four lights</h2>
+        <p class="lead">Each project is a light in the dark. Tap one to swim to it.</p>
+      </div>
+      <nav class="lights" aria-label="Projects" data-keepout>
+        <a href="#p-app"><i aria-hidden="true"></i>Store intelligence app</a>
+        <a href="#p-quality"><i aria-hidden="true"></i>Quality review redesign</a>
+        <a href="#p-assort"><i aria-hidden="true"></i>Store assortment analysis</a>
+        <a href="#p-skill"><i aria-hidden="true"></i>Claude skill for executive briefs</a>
+      </nav>
+
+      <article class="proj" id="p-app" aria-labelledby="t-app">
+        <div class="proj__scene" data-scene="0" data-keepout aria-hidden="true"></div>
+        <div class="proj__text" data-keepout>
+          <p class="sec__depth">01 · Internal store intelligence app</p>
+          <h3 id="t-app">More than 90% less store research time</h3>
+          <p>Scattered dashboards and reports, gathered into one place.</p>
+          <dl class="facts">
+            <div><dt>My part</dt><dd>Came up with it, designed it and was the primary developer. Took over data integration after a shared initial setup.</dd></div>
+            <div><dt>Built with</dt><dd class="mono">Power Pages · Dataverse · JavaScript · HTML/CSS · REST APIs · Power Automate</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <article class="proj" id="p-quality" aria-labelledby="t-quality">
+        <div class="proj__scene" data-scene="1" data-keepout aria-hidden="true"></div>
+        <div class="proj__text" data-keepout>
+          <p class="sec__depth">02 · Quality review redesign</p>
+          <h3 id="t-quality">About 97% less weekly manual review time</h3>
+          <dl class="facts">
+            <div><dt>My part</dt><dd>Gathered the requirements, then designed and built the whole workflow.</dd></div>
+            <div><dt>Built with</dt><dd class="mono">Power Query · Power BI · Excel</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <article class="proj" id="p-assort" aria-labelledby="t-assort">
+        <div class="proj__scene" data-scene="2" data-keepout aria-hidden="true"></div>
+        <div class="proj__text" data-keepout>
+          <p class="sec__depth">03 · Store assortment analysis</p>
+          <h3 id="t-assort">Contributed to real assortment changes</h3>
+          <dl class="facts">
+            <div><dt>My part</dt><dd>Designed the approach, data model, dashboard and methodology guide.</dd></div>
+            <div><dt>Built with</dt><dd class="mono">Power BI · SQL · Location analytics · AI-assisted classification</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <article class="proj" id="p-skill" aria-labelledby="t-skill">
+        <div class="proj__scene" data-scene="3" data-keepout aria-hidden="true"></div>
+        <div class="proj__text" data-keepout>
+          <p class="sec__depth">04 · Claude skill for executive briefs</p>
+          <h3 id="t-skill">A two-page store brief that stops if the totals don't match</h3>
+          <dl class="facts">
+            <div><dt>My part</dt><dd>Designed and built the skill, its metric rules and its checks.</dd></div>
+            <div><dt>Built with</dt><dd class="mono">Claude Skills · JavaScript · Python · Dataverse Web API</dd></div>
+          </dl>
+        </div>
+      </article>
+      <p class="note">Scenes are abstract. No real company screens or data are shown.</p>
+    </section>
+
+    <div class="gap" aria-hidden="true"></div>
+
+    <section class="sec" id="tools" data-depth="480" aria-labelledby="h-tools">
+      <div class="sec__text" data-keepout>
+        <p class="sec__depth">480 m · Tools</p>
+        <h2 id="h-tools" data-resolve>Tools</h2>
+        <ul class="tools">
+          <li><strong>Power BI</strong><span>Quality review redesign · Store assortment analysis</span></li>
+          <li><strong>Power Query</strong><span>Quality review redesign</span></li>
+          <li><strong>SQL</strong><span>Store assortment analysis</span></li>
+          <li><strong>Microsoft Fabric</strong><span>Reporting and data work</span></li>
+          <li><strong>Power Platform</strong><span>Store intelligence app (Power Pages, Dataverse, Power Automate)</span></li>
+          <li><strong>JavaScript</strong><span>Store intelligence app · Claude skill</span></li>
+          <li><strong>Python</strong><span>Claude skill</span></li>
+          <li><strong>Claude Skills</strong><span>Claude skill for executive briefs</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="gap" aria-hidden="true"></div>
+
+    <section class="sec sec--contact" id="contact" data-depth="1000" aria-labelledby="h-contact">
+      <div class="sec__text" data-keepout>
+        <p class="sec__depth">1000 m · Contact</p>
+        <h2 id="h-contact" data-resolve>Say hello</h2>
+        <ul class="contact">
+          <li><a href="mailto:angelica.mora9373@gmail.com"><span>Email</span>angelica.mora9373@gmail.com</a></li>
+          <li><a href="https://www.linkedin.com/in/angelica-mora1" target="_blank" rel="noopener"><span>LinkedIn</span>linkedin.com/in/angelica-mora1</a></li>
+          <li><a href="../../assets/resume.pdf" target="_blank" rel="noopener"><span>Resume</span>One-page PDF</a></li>
+        </ul>
+      </div>
     </section>
   </main>
 

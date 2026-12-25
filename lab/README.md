@@ -40,9 +40,11 @@ Full credits are in `content.js` and shown on each page.
 - `v3/sprout3d.js`: Sprout in Three.js (`vendor/three.js` is a trimmed build of three r188). The "Waves" look adapts code by @leo.code.art; keep the credit.
 - `v3/puzzles.js`: edit `GROUPS` (Sort the catch) and `ANSWERS` (the dive, depth = rarity).
 
-## v4: `v4/` (in progress)
+## v4: `v4/`
 Built from the v4 design brief. Everything in the scene is glowing characters; everything readable is plain HTML.
-- `v4/index.html` + `v4/v4.css`: the first screen (name, role, line, Resume, Dive in), Skip to menu, slim depth marker. Colour tokens at the top of the CSS.
+- `v4/index.html` + `v4/v4.css`: all sections (Surface, About 40 m, Experience 120 m, Projects 260 m, Tools 480 m, Contact 1000 m), Skip to menu, slim depth marker. Each section's real depth is its `data-depth`. Colour tokens at the top of the CSS. Edit words directly in the HTML.
 - `v4/deep.js`: the manta ray (a real 3D mesh, shaped and flapped in its vertex shader) rendered to one pixel per character cell, then drawn as glyphs with the water or marine snow. Lowers its character count automatically on slow phones.
-- `v4/main.js`: scroll to depth, Skip to menu, heading that resolves from characters, and the no-3D fallback.
+- `v4/deep.js` scenes: last light (About), currents (Experience), one abstract motif per project drawn inside its `.proj__scene` box, ribbons (Tools), the ember seafloor (Contact). The scene dims under text, and the ray swims out of view when there's no open water on screen.
+- `v4/main.js`: scroll to depth (interpolated between sections), which scene is showing, headings that resolve from characters once, fade-ins, and the no-3D fallback.
+- The Resume button still points at the placeholder `assets/resume.pdf`.
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.

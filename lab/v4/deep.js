@@ -17,7 +17,7 @@
 import * as THREE from "./vendor/three.js";
 
 // ---- look ----
-const COLORS = { abyss: [4, 9, 12], teal: [11, 42, 48], bone: [232, 239, 234], mint: [140, 245, 196] };
+const COLORS = { abyss: [4, 9, 12], teal: [11, 42, 48], bone: [232, 239, 234], mint: [140, 245, 196], ember: [255, 154, 77] };
 // glyph atlas: each set is a ramp from dim to bright
 const SETS = {
   water: " .·:-~=+*",
@@ -133,7 +133,13 @@ const QUAD_FRAG = /* glsl */ `
   uniform vec2 uRes, uCell, uGrid;
   uniform float uTime, uSurface, uDepth, uRayLight, uGlyphs;
   uniform vec4 uRipples[4];
-  uniform vec3 cAbyss, cTeal, cBone, cMint;
+  uniform vec3 cAbyss, cTeal, cBone, cMint, cEmber;
+  // scene state from the page: x last light, y currents, z projects, w ribbons
+  uniform vec4 uZone;
+  uniform float uFloor, uWarm, uScroll, uSlotKind, uSlotP, uSlotA;
+  uniform vec4 uSlot;          // project scene box (uv: x0, y0, x1, y1)
+  uniform vec4 uCalm[10];      // text boxes: the scene goes quiet under them
+  uniform int uCalmN;
   varying vec2 vUv;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -187,11 +193,113 @@ const QUAD_FRAG = /* glsl */ `
     float snow = 0.0;
     for (int k = 0; k < 2; k++) {
       float sp = k == 0 ? 1.0 : 2.3;
-      vec2 g = cell + vec2(0.0, floor(uDepth * 220.0 * sp + uTime * 0.6 * sp));
+      vec2 g = cell + vec2(0.0, floor(uScroll * uGrid.y * 0.35 * sp + uTime * 0.6 * sp));
       float r = hash(g + float(k) * 17.0);
       snow += step(0.985 - 0.01 * float(k), r) * (0.35 + 0.4 * float(k));
     }
     snow *= (1.0 - uSurface * 0.85);
+
+    // ---- depth scenes (each fades in with its section) ----
+    vec2 P = vec2(cuv.x * aspect, cuv.y);
+    float sc = 0.0; float sIdx = 0.0; vec3 sCol = cBone;
+    // 40 m: last light from the surface, slanting down
+    if (uZone.x > 0.01) {
+      float band = pow(max(0.0, sin(P.x * 6.0 + P.y * 1.2 + sin(P.y * 1.5 + uTime * 0.18) * 0.7)), 14.0);
+      float l = band * smoothstep(0.1, 1.0, cuv.y) * 0.55 * uZone.x;
+      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + clamp(floor(l * 9.0) + 1.0, 1.0, 4.0); sCol = cBone * 0.8; }
+    }
+    // 120 m: slow currents, very little movement
+    if (uZone.y > 0.01) {
+      float nn = noise(vec2(P.x * 1.4 - uTime * 0.035, P.y * 16.0));
+      float l = smoothstep(0.80, 0.97, nn) * 0.42 * uZone.y;
+      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + 5.0; sCol = cTeal * 3.2; }
+    }
+    // 480 m: ribbons of light
+    if (uZone.w > 0.01) {
+      float rb = 0.0;
+      for (int k = 0; k < 3; k++) {
+        float fk = float(k);
+        float yk = 0.28 + 0.22 * fk + 0.11 * sin(P.x * 2.0 + uTime * 0.2 + fk * 2.1) + 0.03 * sin(P.x * 6.5 - uTime * 0.3 + fk);
+        float dd = (cuv.y - yk);
+        rb = max(rb, exp(-dd * dd / 0.00045) * (0.55 + 0.45 * sin(P.x * 3.0 - uTime * 0.5 + fk * 1.7)));
+      }
+      float l = rb * 0.85 * uZone.w;
+      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + clamp(floor(l * 8.0) + 1.0, 1.0, 8.0); sCol = mix(cTeal * 3.0, cMint, smoothstep(0.2, 0.8, l)); }
+    }
+    // 1000 m: the seafloor, with the only warm light on the site
+    float floorY = 0.04 + uFloor * 0.24 + 0.03 * sin(P.x * 2.6) + 0.015 * sin(P.x * 8.0 + 1.0) + 0.03 * (noise(P * 3.0) - 0.5);
+    float warmLight = exp(-pow(distance(P, vec2(aspect * 0.72, -0.05)) / 0.55, 2.0)) * uFloor;
+    if (uFloor > 0.01 && cuv.y < floorY) {
+      float below = floorY - cuv.y;
+      float contour = 1.0 - smoothstep(0.0, 0.25, abs(fract(below * 26.0 + noise(P * 5.0) * 1.5) - 0.5) * 2.0);
+      float grain = hash(cell * 1.7);
+      float l = (0.18 + 0.5 * contour + 0.15 * grain) * smoothstep(0.0, 0.02, below) * uFloor;
+      sc = max(sc * 0.3, l); 
+      sIdx = contour > 0.5 ? ${OFF.water.toFixed(1)} + 5.0 : ${OFF.water.toFixed(1)} + clamp(floor(l * 6.0) + 1.0, 1.0, 3.0);
+      sCol = mix(cTeal * 2.4, cEmber, clamp(warmLight * 1.6, 0.0, 1.0));
+    }
+
+    // calm areas: the scene goes quiet under text
+    float calm = 1.0;
+    for (int i = 0; i < 10; i++) {
+      if (i >= uCalmN) break;
+      vec4 r = uCalm[i];
+      vec2 m = min(cuv - r.xy, r.zw - cuv);
+      float inside = smoothstep(-0.03, 0.01, min(m.x, m.y * aspect));
+      calm = min(calm, 1.0 - 0.9 * inside);
+    }
+
+    // ---- project scenes, drawn in their own box ----
+    float pm = 0.0; float pIdx = 0.0; vec3 pCol = cBone;
+    if (uSlotA > 0.01 && cuv.x > uSlot.x && cuv.x < uSlot.z && cuv.y > uSlot.y && cuv.y < uSlot.w) {
+      vec2 q = (cuv - uSlot.xy) / (uSlot.zw - uSlot.xy);
+      vec2 cq = (uCell / uRes) / (uSlot.zw - uSlot.xy);       // one cell, in box units
+      float p = clamp(uSlotP, 0.0, 1.0);
+      float ep = p * p * (3.0 - 2.0 * p);
+      if (uSlotKind < 0.5) {
+        // many scattered lights gather into one
+        for (int i = 0; i < 22; i++) {
+          float fi = float(i);
+          vec2 st = vec2(hash(vec2(fi, 1.0)), hash(vec2(fi, 2.0))) * 0.9 + 0.05;
+          vec2 pos = mix(st, vec2(0.5) + 0.02 * vec2(sin(uTime + fi), cos(uTime * 1.3 + fi)), ep);
+          vec2 dq = abs(q - pos) / cq;
+          if (dq.x < 0.55 && dq.y < 0.55) { pm = 0.6 + 0.4 * ep; pIdx = ${OFF.water.toFixed(1)} + (ep > 0.9 ? 8.0 : 7.0); pCol = mix(cBone, cMint, ep); }
+        }
+        float rc = length((q - 0.5) / cq);
+        float core = exp(-pow(rc / 4.5, 2.0)) * ep;
+        if (core > 0.12 && core > pm * 0.8) { pm = core; pIdx = ${OFF.water.toFixed(1)} + clamp(floor(core * 8.0) + 1.0, 2.0, 8.0); pCol = mix(cBone, cMint, core); }
+      } else if (uSlotKind < 1.5) {
+        // a dense wall of characters clears to a few bright lines
+        float hh = hash(cell);
+        bool line = abs(q.y - 0.32) < cq.y * 0.5 || abs(q.y - 0.5) < cq.y * 0.5 || abs(q.y - 0.68) < cq.y * 0.5;
+        if (line) { pm = 0.5 + 0.5 * ep; pIdx = ${OFF.line.toFixed(1)}; pCol = mix(cBone, cMint, ep); }
+        else if (hh > ep * 1.05) { pm = 0.35 + 0.3 * hash(cell + 3.0); pIdx = ${OFF.fill.toFixed(1)} + 2.0 + floor(hash(cell + floor(uTime * 2.0)) * 7.0); pCol = cBone * 0.7; }
+      } else if (uSlotKind < 2.5) {
+        // seafloor contour lines become a neighborhood map
+        float f = noise(q * 3.2 + 1.7) * 5.0;
+        float contour = 1.0 - smoothstep(0.0, 0.3, abs(fract(f) - 0.5) * 2.0 - 0.6);
+        vec2 gq = abs(fract(q * vec2(5.0, 4.0)) - 0.5);
+        float street = max(step(gq.x, cq.x * 2.4), step(gq.y, cq.y * 1.9));
+        vec2 blk = floor(q * vec2(5.0, 4.0));
+        vec2 ctr = (blk + 0.5) / vec2(5.0, 4.0);
+        float store = step(0.55, hash(blk)) * step(abs(q.x - ctr.x), cq.x * 0.5) * step(abs(q.y - ctr.y), cq.y * 0.5);
+        float m1 = contour * (1.0 - ep), m2 = street * ep;
+        if (m1 > 0.3) { pm = 0.45 * m1; pIdx = ${OFF.water.toFixed(1)} + 5.0; pCol = cTeal * 3.4; }
+        if (m2 > 0.3) { pm = 0.5 * m2; pIdx = ${OFF.water.toFixed(1)} + 1.0 + step(gq.y, cq.y * 1.9) * 3.0; pCol = cBone * 0.8; }
+        if (store > 0.5 && ep > 0.6) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cMint; }
+      } else {
+        // a stream of digits halts, corrects, then flows again
+        float tc = mod(uTime, 6.0);
+        float te = tc < 3.0 ? tc : (tc < 4.4 ? 3.0 : tc - 1.4);
+        te += floor(uTime / 6.0) * 4.6;
+        float colSpeed = 0.7 + hash(vec2(cell.x, 9.0)) * 0.8;
+        vec2 key = vec2(cell.x, floor(cell.y + te * colSpeed * 6.0));
+        if (hash(key) > 0.45) { pm = 0.4 + 0.3 * hash(key + 1.0); pIdx = ${OFF.digit.toFixed(1)} + floor(hash(key + 2.0) * 10.0); pCol = cBone * 0.75; }
+        bool halted = tc > 3.0 && tc < 4.4;
+        if (halted && abs(q.y - 0.5) < cq.y * 0.5) { pm = 1.0; pCol = cMint; pIdx = ${OFF.digit.toFixed(1)} + floor(hash(vec2(cell.x, 77.0)) * 10.0); }
+      }
+      pm *= uSlotA;
+    }
 
     // ---- the ray (refracted by the surface while we're above it) ----
     vec2 refr = n.xy * 0.012 * uSurface;
@@ -228,19 +336,23 @@ const QUAD_FRAG = /* glsl */ `
         idx = ${OFF.fill.toFixed(1)} + clamp(floor((0.35 + 0.9 * b) * ${SETS.fill.length}.0), 2.0, ${SETS.fill.length - 1}.0);
       }
       float g = glyph(idx, local);
-      vec3 ink = mix(cBone * (0.6 + 0.5 * b), cMint, mint);
-      col += ink * g * (0.75 + 0.5 * b + mint * 0.6);
+      vec3 edgeC = mix(cMint, cEmber, uWarm);
+      vec3 ink = mix(cBone * (0.6 + 0.5 * b), edgeC, mint);
+      col += ink * g * (0.75 + 0.5 * b + mint * 0.6) * (0.3 + 0.7 * calm);
     } else {
       float wb = clamp(water, 0.0, 1.0);
       float wi = floor(wb * ${SETS.water.length}.0);
       if (wi >= 1.0) {
         float g = glyph(${OFF.water.toFixed(1)} + min(wi, ${SETS.water.length - 1}.0), local);
         vec3 ink = mix(cTeal * 2.2, cBone * 0.8, smoothstep(0.45, 1.0, wb));
-        col += ink * g * (0.3 + 0.6 * wb);
+        col += ink * g * (0.3 + 0.6 * wb) * mix(1.0, calm, 0.7);
       }
-      if (snow > 0.0) col += cBone * glyph(${OFF.water.toFixed(1)} + 1.0, local) * snow * 0.5;
+      if (snow > 0.0) col += cBone * glyph(${OFF.water.toFixed(1)} + 1.0, local) * snow * 0.5 * calm;
+      if (pm > 0.02) col += pCol * glyph(pIdx, local) * (0.45 + 0.75 * pm);
+      else if (sc > 0.02) col += sCol * glyph(sIdx, local) * (0.4 + 0.8 * sc) * calm;
     }
-    col += cMint * glow * 0.32 * uRayLight;
+    col += mix(cMint, cEmber, uWarm) * glow * 0.32 * uRayLight;
+    col += cEmber * warmLight * 0.10;
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -345,7 +457,10 @@ export class Deep {
       uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() },
       uTime: { value: 0 }, uSurface: { value: 1 }, uDepth: { value: 0 }, uRayLight: { value: 0.6 },
       uGlyphs: { value: GLYPHS.length }, uRipples: { value: this.ripples },
-      cAbyss: { value: v3(COLORS.abyss) }, cTeal: { value: v3(COLORS.teal) }, cBone: { value: v3(COLORS.bone) }, cMint: { value: v3(COLORS.mint) },
+      cAbyss: { value: v3(COLORS.abyss) }, cTeal: { value: v3(COLORS.teal) }, cBone: { value: v3(COLORS.bone) }, cMint: { value: v3(COLORS.mint) }, cEmber: { value: v3(COLORS.ember) },
+      uZone: { value: new THREE.Vector4() }, uFloor: { value: 0 }, uWarm: { value: 0 }, uScroll: { value: 0 },
+      uSlot: { value: new THREE.Vector4() }, uSlotKind: { value: 0 }, uSlotP: { value: 0 }, uSlotA: { value: 0 },
+      uCalm: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uCalmN: { value: 0 },
     };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: QUAD_VERT, fragmentShader: QUAD_FRAG, uniforms: this.quadU, depthTest: false, depthWrite: false }));
     this.quad.frustumCulled = false;
@@ -396,6 +511,25 @@ export class Deep {
 
   setDepth(p) { this.depth = Math.max(0, Math.min(1, p)); if (this.reduced) this._render(); }
 
+  /** Scene state from the page (called on scroll). Rects are DOMRects in CSS px. */
+  setScene({ zones = [0, 0, 0, 0], floor = 0, slot = null, calm = [] } = {}) {
+    const U = this.quadU, W = this.W, H = this.H;
+    U.uZone.value.set(...zones);
+    U.uFloor.value = floor;
+    U.uScroll.value = scrollY / H;
+    this.zones = zones; this.floor = floor;
+    const toUv = (r, v) => v.set(r.left / W, 1 - r.bottom / H, r.right / W, 1 - r.top / H);
+    if (slot) { toUv(slot.rect, U.uSlot.value); U.uSlotKind.value = slot.kind; U.uSlotP.value = slot.p; U.uSlotA.value = slot.a; }
+    else U.uSlotA.value = 0;
+    const list = calm.filter((r) => r.bottom > 0 && r.top < H).slice(0, 10);
+    list.forEach((r, i) => toUv(r, U.uCalm.value[i]));
+    U.uCalmN.value = list.length;
+    if (this.reduced) this._render();
+  }
+
+  /** The ray brightens for a moment when a new section arrives. */
+  pulse() { this._pulse = 1; }
+
   // ---- screen <-> world on the ray's swimming plane ----
   screenToWorld(x, y) {
     const ndc = new THREE.Vector3((x / this.W) * 2 - 1, -(y / this.H) * 2 + 1, 0.5).unproject(this.cam);
@@ -429,6 +563,11 @@ export class Deep {
 
   _fitScale() {
     if (!this.ray) return;
+    // size the ray once per screen size (not on quality changes or mid-scroll,
+    // where the open water on screen can be tiny)
+    const key = this.W + "x" + this.H;
+    if (this._fitKey === key) return;
+    this._fitKey = key;
     const f = this.freeRect ? this.freeRect() : { left: 0, right: this.W, top: 0, bottom: this.H };
     const fw = f.right - f.left, fh = f.bottom - f.top;
     // world units per pixel at the swim plane
@@ -511,13 +650,22 @@ export class Deep {
     // nose-up: the head and fins need a little room above, the tail more below
     const up = span * 0.24, down = span * 0.66;
     gs.y = free.bottom - free.top > up + down ? Math.max(free.top + up, Math.min(free.bottom - down, gs.y)) : (free.top + free.bottom) / 2 - (down - up) / 2;
+    // no open water big enough on screen (a phone mid-section): the ray swims out of
+    // view rather than over the words, and comes back at the next stretch of open water
+    const room = Math.min(free.right - free.left, (free.bottom - free.top) * 2.2);
+    this.parked = !pull && room < span * 0.8;
+    if (this.parked) {
+      const above = free.top + (free.bottom - free.top) / 2 < this.H / 2;
+      gs.y = above ? -span * 0.9 : this.H + span * 0.5;
+      gs.x = this.worldToScreen(this.pos).x;
+    }
     goal = this.screenToWorld(gs.x, gs.y);
     if (!this._placed) { this.pos.set(goal.x, this.pos.y, goal.z); this._placed = true; }
 
     // steer: a gentle seek with a cruising speed; mantas glide, so it's slow
     const to = goal.clone().sub(this.pos); to.y = 0;
     const dist = to.length();
-    const cruise = (pull ? 1.15 : 0.55) * this.baseScale;
+    const cruise = (pull ? 1.15 : this.parked ? 2.4 : 0.55) * this.baseScale;
     const desired = to.normalize().multiplyScalar(Math.min(cruise, dist * 0.9));
     this.vel.x = damp(this.vel.x, desired.x, 1.1, dt);
     this.vel.z = damp(this.vel.z, desired.z, 1.1, dt);
@@ -550,14 +698,19 @@ export class Deep {
   }
 
   _render() {
-    const d = this.depth;
+    const d = this.depth;                      // 0..1 = 0..1000 m
+    const z = this.zones || [0, 0, 0, 0], fl = this.floor || 0;
+    this._pulse = Math.max(0, (this._pulse || 0) - 0.012);
     this.rayU.uTime.value = this.time;
-    // dim and calm at the surface, brighter as the water darkens
-    this.rayU.uGlow.value = 0.55 + 0.45 * d;
+    // dim and calm at the surface, brighter as the water darkens, brightest at the projects
+    const light = Math.min(1, d / 0.26);
+    this.rayU.uGlow.value = 0.55 + 0.35 * light + 0.15 * z[2] + 0.25 * this._pulse;
+    this.rayU.uDigits.value = z[2] > 0.5 ? 1 : 0;
     this.quadU.uTime.value = this.time;
     this.quadU.uDepth.value = d;
-    this.quadU.uSurface.value = 1 - Math.min(1, d / 0.45);
-    this.quadU.uRayLight.value = 0.62 + 0.5 * d;
+    this.quadU.uSurface.value = 1 - Math.min(1, d / 0.04);
+    this.quadU.uRayLight.value = 0.62 + 0.38 * light + 0.18 * z[2] + 0.3 * this._pulse - 0.1 * fl;
+    this.quadU.uWarm.value = fl * 0.85;
     const r = this.renderer;
     r.setRenderTarget(this.target);
     r.setClearColor(0x000000, 0);
