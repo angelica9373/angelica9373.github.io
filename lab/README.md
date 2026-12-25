@@ -33,3 +33,9 @@ Progress is saved per browser in localStorage. Use **Reset quest** in the quest 
 
 All from museum Open Access collections (public domain): The Met and the Art Institute of Chicago.
 Full credits are in `content.js` and shown on each page.
+
+## Round 3: `v3/`
+- `v3/main.js`: chapter list (names, depths, scenery, painting, Sprout's line). Start here.
+- `v3/scenery.js`: the deep canvas (fish schools, jellyfish, kelp, wreck, reef, grotto, trench + whale, seafloor).
+- `v3/sprout3d.js`: Sprout in Three.js (`vendor/three.js` is a trimmed build of three r188). The "Waves" look adapts code by @leo.code.art; keep the credit.
+- `v3/puzzles.js`: edit `GROUPS` (Sort the catch) and `ANSWERS` (the dive, depth = rarity).
