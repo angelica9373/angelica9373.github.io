@@ -30,6 +30,20 @@ const GLYPHS = SETS.water + SETS.fill + SETS.line + SETS.digit + SETS.fish;
 const OFF = { water: 0, fill: SETS.water.length, line: SETS.water.length + SETS.fill.length, digit: SETS.water.length + SETS.fill.length + SETS.line.length };
 OFF.fish = OFF.digit + SETS.digit.length;
 
+// shapes the fish school swims into (each # is a fish; y up)
+const shape = (rows) => {
+  const out = [], h = rows.length, w = Math.max(...rows.map((r) => r.length));
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "#") out.push([x - (w - 1) / 2, (h - 1) / 2 - y]); }));
+  return out;
+};
+const SHAPES = {
+  bars: shape(["      #", "    # #", "  # # #", "# # # #", "#######"]),
+  arrow: shape(["   #   ", "  ###  ", " # # # ", "#  #  #", "   #   ", "   #   "]),
+  pin: shape(["  ###  ", " #   # ", " # # # ", " #   # ", "  # #  ", "   #   "]),
+  robot: shape(["   #   ", "#######", "# # # #", "#     #", "# ### #", "#######"]),
+  mail: shape(["#######", "##   ##", "# # # #", "#  #  #", "#######"]),
+};
+
 const v3 = (c) => new THREE.Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -135,6 +149,7 @@ const QUAD_FRAG = /* glsl */ `
   uniform vec3 uPtr;           // pointer (uv) and how active it is
   uniform vec3 uLamp;          // the cursor's lantern (uv, strength)
   uniform float uStreamT;
+  uniform float uIntro;        // seconds into the opening wave (-1 = off)
   uniform vec2 uRes, uCell, uGrid;
   uniform float uTime, uSurface, uDepth, uRayLight, uGlyphs;
   uniform vec4 uRipples[4];
@@ -433,6 +448,30 @@ const QUAD_FRAG = /* glsl */ `
       else if (sc > 0.02) col += sCol * glyph(sIdx, local) * (0.4 + 0.8 * sc) * calm;
     }
     col += mix(cMint, cEmber, uWarm) * glow * 0.32 * uRayLight;
+
+    // ---- the opening wave: surf made of characters rolls across, then washes back ----
+    if (uIntro >= 0.0 && uIntro < 3.9) {
+      float it = uIntro;
+      float u = cuv.x * 0.78 + (1.0 - cuv.y) * 0.22 + 0.035 * sin(cuv.y * 9.0 + it * 3.0) + 0.02 * noise(cell * 0.15);
+      float c = -0.12 + 1.45 * (1.0 - pow(1.0 - clamp(it / 2.1, 0.0, 1.0), 1.3));   // the breaking front
+      float back = -0.25 + 1.6 * smoothstep(1.7, 3.6, it);                         // foam washing back off
+      float dist = c - u;
+      float inside = step(0.0, dist) * smoothstep(back - 0.04, back + 0.04, u);
+      float n2 = noise(cell * vec2(0.22, 0.35) + vec2(it * 3.5, -it));
+      float foam = inside * (0.4 + 0.6 * exp(-dist * 3.0)) * smoothstep(0.3, 0.7, n2 + 0.3 * exp(-dist * 6.0));
+      float crest = (exp(-pow((u - c) / 0.022, 2.0)) + 0.6 * exp(-pow((u - c + 0.05) / 0.012, 2.0))) * step(it, 2.3);
+      float spray = step(0.0, u - c) * exp(-(u - c) * 26.0) * step(0.82, hash(cell + floor(it * 14.0))) * step(it, 2.3);
+      float lip = smoothstep(back + 0.06, back, u) * smoothstep(back - 0.05, back, u) * step(1.7, it);   // the line of foam left behind
+      float w = max(max(foam, crest), max(spray, lip * 0.8));
+      w *= 1.0 - smoothstep(3.2, 3.9, it);
+      float trough = step(0.0, u - c) * exp(-(u - c) * 14.0) * step(it, 2.3);
+      col *= 1.0 - 0.45 * trough;
+      col = mix(col, depthBg(0.0) * 1.6 + cAqua * 0.06, inside * (0.25 + 0.4 * exp(-dist * 5.0)) * (1.0 - smoothstep(3.2, 3.9, it)));
+      if (w > 0.04) {
+        float wi = clamp(floor(w * ${SETS.water.length}.0), 1.0, ${SETS.water.length - 1}.0);
+        col += mix(cAqua * 0.7, cBone, smoothstep(0.45, 1.0, w)) * glyph(${OFF.water.toFixed(1)} + wi, local) * (0.45 + 0.95 * w);
+      }
+    }
     col += cEmber * warmLight * 0.10;
     gl_FragColor = vec4(col, 1.0);
   }
@@ -497,8 +536,9 @@ export class Deep {
     }
   }
 
-  constructor(canvas, { keepout = () => [], reduced = false } = {}) {
+  constructor(canvas, { keepout = () => [], reduced = false, intro = false } = {}) {
     this.canvas = canvas;
+    this.introAt = intro && !reduced ? 0 : -1;
     this.keepout = keepout;
     this.reduced = reduced;
     this.depth = 0;
@@ -542,7 +582,7 @@ export class Deep {
       uZone: { value: new THREE.Vector4() }, uFloor: { value: 0 }, uWarm: { value: 0 }, uScroll: { value: 0 },
       uSlot: { value: new THREE.Vector4() }, uSlotKind: { value: 0 }, uSlotP: { value: 0 }, uSlotA: { value: 0 },
       uCalm: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uCalmN: { value: 0 },
-      uFish: { value: null }, uPtr: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3() }, uStreamT: { value: 0 },
+      uFish: { value: null }, uPtr: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3() }, uIntro: { value: -1 }, uStreamT: { value: 0 },
     };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: QUAD_VERT, fragmentShader: QUAD_FRAG, uniforms: this.quadU, depthTest: false, depthWrite: false }));
     this.quad.frustumCulled = false;
@@ -595,7 +635,8 @@ export class Deep {
   setDepth(p) { this.depth = Math.max(0, Math.min(1, p)); if (this.reduced) this._render(); }
 
   /** Scene state from the page (called on scroll). Rects are DOMRects in CSS px. */
-  setScene({ zones = [0, 0, 0, 0], floor = 0, slot = null, calm = [] } = {}) {
+  setScene({ zones = [0, 0, 0, 0], floor = 0, slot = null, calm = [], shape = null, spot = null } = {}) {
+    this.shape = shape; this.spot = spot;
     const U = this.quadU, W = this.W, H = this.H;
     U.uZone.value.set(...zones);
     U.uFloor.value = floor;
@@ -730,8 +771,11 @@ export class Deep {
     const bar = 64, up = span * 0.24, down = span * 0.66;
     // it swims behind the words too (soft and out of focus there), so it uses the whole screen
     const free = { left: 0, top: bar, right: this.W, bottom: this.H };
-    const cx = (free.left + free.right) / 2, cy = (free.top + free.bottom) / 2;
-    const rx = Math.max(0, (free.right - free.left) / 2 - span * 0.45), ry = Math.max(0, (free.bottom - free.top) / 2 - span * 0.42);
+    // when the fish are making a shape, the ray keeps to the other side of the screen
+    let cx = (free.left + free.right) / 2, cy = (free.top + free.bottom) / 2;
+    const shaping = this.shape && this.spot;
+    if (shaping) cx = this.spot.x < this.W / 2 ? this.W * 0.72 : this.W * 0.28;
+    const rx = shaping ? this.W * 0.1 : Math.max(0, (free.right - free.left) / 2 - span * 0.45), ry = Math.max(0, (free.bottom - free.top) / 2 - span * 0.42);
     let sx = cx + Math.sin(t * 0.13) * rx * (0.75 + 0.25 * Math.sin(t * 0.05)), sy = cy + Math.sin(t * 0.19 + 1.2) * ry;
     let goal = this.screenToWorld(sx, sy);
 
@@ -819,7 +863,7 @@ export class Deep {
   _fishSeed(cols, rows) {
     const phone = cols < 90;
     // one main school that wanders on screen (like round 2), plus a smaller one
-    const sizes = phone ? [12, 6] : [18, 9];
+    const sizes = phone ? [20, 6] : [26, 9];
     this.fish = []; this.schools = []; this.bubbles = this.bubbles || [];
     sizes.forEach((n, k) => {
       const sc = { x: cols * (0.3 + 0.4 * Math.random()), y: rows * (0.3 + 0.4 * Math.random()), t: Math.random() * 10, k };
@@ -849,24 +893,43 @@ export class Deep {
     // scatter radius about 150 px, like round 2
     if (p) threats.push({ x: p.x / cw, y: rows - p.y / ch, r: 150 / cw });
     const rs = this.worldToScreen(this.pos);
-    threats.push({ x: rs.x / cw, y: rows - rs.y / ch, r: 70 / cw });
+    threats.push({ x: rs.x / cw, y: rows - rs.y / ch, r: 70 / cw, ray: true });
     for (const sc of this.schools) {
       sc.t += dt * (0.22 + 0.08 * sc.k);
       sc.x = cols * (0.5 + 0.34 * Math.sin(sc.t * 1.3 + sc.k * 2.0));
       sc.y = rows * (0.5 + 0.3 * Math.sin(sc.t * 2.1 + 1 + sc.k));
     }
+    // the main school swims into a shape that fits the section on screen
+    const pts = SHAPES[this.shape] || null;
+    const phone = cols < 90;
+    const cx = this.spot ? this.spot.x / cw : cols * (phone ? 0.5 : 0.74), cy = this.spot ? rows - this.spot.y / ch : rows * (phone ? 0.42 : 0.52);
+    const sx = phone ? 2.7 : 3.6, sy = phone ? 2.1 : 2.7;
+    let k0 = 0;
     for (const f of this.fish) {
       const sc = this.schools[f.s];
-      let ax = (sc.x + Math.sin(f.o * 3) * 7 - f.x) * 0.9, ay = (sc.y + Math.cos(f.o * 2) * 3.5 - f.y) * 1.2;
+      let ax, ay;
+      if (pts && f.s === 0) {
+        // spread the school over the shape's points; extra fish double up
+        const n = this.fish.filter((g) => g.s === 0).length;
+        const pi = Math.floor((k0++ * pts.length) / n) % pts.length;
+        const tx = cx + pts[pi][0] * sx, ty = cy + pts[pi][1] * sy;
+        ax = (tx - f.x) * 7 - f.vx * 3.2; ay = (ty - f.y) * 7 - f.vy * 3.2;
+        f.shaped = true;
+      } else {
+        ax = (sc.x + Math.sin(f.o * 3) * 7 - f.x) * 0.9; ay = (sc.y + Math.cos(f.o * 2) * 3.5 - f.y) * 1.2;
+        f.shaped = false;
+      }
       for (const th of threats) {
+        if (f.shaped && th.ray) continue;
         const dx = f.x - th.x, dy = (f.y - th.y) * (ch / cw), d = Math.hypot(dx, dy);
         if (d < th.r) { const k = (1 - d / th.r) * 160; ax += (dx / (d + 0.01)) * k; ay += (dy / (d + 0.01)) * k * (cw / ch); f.fright = 1; }
       }
       f.vx += ax * dt; f.vy += ay * dt;
-      const sp = Math.hypot(f.vx, f.vy), max = 9 + 30 * f.fright;
+      const sp = Math.hypot(f.vx, f.vy), max = (f.shaped ? 14 : 9) + 30 * f.fright;
       if (sp > max) { f.vx *= max / sp; f.vy *= max / sp; }
       f.vx *= 1 - 0.9 * dt; f.vy *= 1 - 1.4 * dt;
       f.x += f.vx * dt; f.y += f.vy * dt;
+      if (Math.abs(f.vx) > 1.2) f.dir = f.vx > 0 ? 1 : -1;
       f.fright = Math.max(0, f.fright - dt * 0.6);
     }
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
@@ -888,7 +951,7 @@ export class Deep {
     };
     const L = OFF.fish, R = OFF.fish + 1;
     for (const f of this.fish) {
-      const right = f.vx >= 0, b = Math.round(255 * Math.min(1, 0.5 + 0.5 * f.fright));
+      const right = (f.dir || (f.vx >= 0 ? 1 : -1)) > 0, b = Math.round(255 * Math.min(1, (f.shaped ? 1.0 : 0.5) + 0.5 * f.fright));
       // ><> swimming right, <>< swimming left
       const s = right ? 1 : -1;
       const kind = f.s === 0 ? 255 : 210;
@@ -904,6 +967,11 @@ export class Deep {
 
   _render() {
     const d = this.depth;                      // 0..1 = 0..1000 m
+    if (this.introAt >= 0) {
+      const it = this.time - this.introAt;
+      this.quadU.uIntro.value = it < 3.9 ? it : -1;
+      if (it >= 3.9) this.introAt = -1;
+    }
     if (this.fish) {
       if (!this.reduced) this._fishStep(Math.min(0.05, this._dt || 0.016));
       this._fishDraw();

@@ -34,7 +34,10 @@ function resolve(el, delay = 0) {
   };
   requestAnimationFrame(step);
 }
-document.querySelectorAll(".hero [data-resolve]").forEach((el, i) => resolve(el, 150 + i * 180));
+// the opening wave plays once per visit; the name resolves as the foam washes back
+let intro = false;
+try { intro = !reduced && !sessionStorage.getItem("v4-wave") && !!document.createElement("canvas").getContext("webgl2"); sessionStorage.setItem("v4-wave", "1"); } catch (e) { /* private mode */ }
+document.querySelectorAll(".hero [data-resolve]").forEach((el, i) => resolve(el, (intro ? 1900 : 150) + i * 180));
 
 // section headings resolve once, when they first come into view; body text fades in
 const seen = new IntersectionObserver((entries) => {
@@ -86,7 +89,23 @@ function onScroll() {
     const a = clamp01(1 - Math.abs(r.top + r.height / 2 - innerHeight / 2) / (innerHeight * 0.75));
     if (a > best) { best = a; slot = { rect: r, kind, a: Math.min(1, a * 1.6), p: clamp01((innerHeight * 0.95 - r.top) / (innerHeight * 0.75)) }; }
   });
-  deep.setScene({
+  // which shape the fish swim into
+  const inView = (id, f = 0.5) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < innerHeight * f && r.bottom > innerHeight * (1 - f); };
+  const shape = inView("contact", 0.6) ? "mail" : inView("tools") ? "robot" : inView("p-comp") ? "pin" : inView("projects") ? "arrow" : inView("experience") ? "bars" : null;
+  // where it fits: the biggest open patch of water on screen (beside or between the text)
+  let spot = null;
+  if (shape) {
+    const rs = [...document.querySelectorAll("[data-keepout]")].map((el) => el.getBoundingClientRect()).filter((r) => r.bottom > 64 && r.top < innerHeight && r.width > 0).sort((a, b) => a.top - b.top);
+    const opts = [];
+    const right = Math.max(0, ...rs.map((r) => r.right));
+    opts.push({ x: (right + innerWidth) / 2, y: innerHeight * 0.5, w: innerWidth - right - 24, h: innerHeight - 80 });
+    let y0 = 72;
+    for (const r of rs) { if (r.top - y0 > 0) opts.push({ x: innerWidth / 2, y: (y0 + r.top) / 2, w: innerWidth, h: r.top - y0 }); y0 = Math.max(y0, r.bottom); }
+    if (innerHeight - y0 > 0) opts.push({ x: innerWidth / 2, y: (y0 + innerHeight) / 2, w: innerWidth, h: innerHeight - y0 });
+    const best = opts.reduce((a, b) => (Math.min(b.w, b.h * 1.2) > Math.min(a.w, a.h * 1.2) ? b : a));
+    if (Math.min(best.w, best.h * 1.2) > 150) spot = { x: best.x, y: best.y };
+  }
+  deep.setScene({ shape, spot,
     zones: [zone("about"), zone("experience"), zone("projects"), zone("tools")],
     floor: presence(document.getElementById("contact"), 0.7),
     slot, calm: calmEls.map((el) => el.getBoundingClientRect()),
@@ -102,7 +121,7 @@ onScroll();
 // ---------- the scene (loaded after the text is already on screen) ----------
 const keepout = () => [...document.querySelectorAll(".bar, [data-keepout]")].map((el) => el.getBoundingClientRect());
 import("./deep.js")
-  .then(({ Deep }) => Deep.create($("#deep"), { keepout, reduced }))
+  .then(({ Deep }) => Deep.create($("#deep"), { keepout, reduced, intro }))
   .then((d) => {
     if (!d) { document.documentElement.classList.add("no-3d"); return; }
     deep = d;

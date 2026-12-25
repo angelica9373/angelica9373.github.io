@@ -48,5 +48,7 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 - `v4/main.js`: scroll to depth (interpolated between sections), which scene is showing, headings that resolve from characters once, fade-ins, and the no-3D fallback.
 - Fish: small schools of `><>` character fish, simulated on the CPU in `deep.js` (`_fishStep`) and written to a tiny image the glyph pass reads. They scatter from the cursor, a finger and the ray.
 - Project scenes react to the pointer (hover on desktop, touch on phones): lights gather to it, the wall clears under it, a lens shows the street map, holding stops the digit stream, competitors light up near it.
+- Opening wave: plays once per visit (sessionStorage `v4-wave`), skipped with reduced motion. Drawn in the glyph pass (`uIntro`), written from scratch.
+- Fish shapes: the main school swims into a shape per section (`SHAPES` in `deep.js`: bars, arrow, pin, robot, mail), placed in the biggest open patch of water on screen (`spot`, from `main.js`).
 - The Resume button still points at the placeholder `assets/resume.pdf`.
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
