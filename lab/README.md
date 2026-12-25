@@ -44,7 +44,7 @@ Full credits are in `content.js` and shown on each page.
 Built from the v4 design brief. Everything in the scene is glowing characters; everything readable is plain HTML.
 - `v4/index.html` + `v4/v4.css`: all sections (Surface, About 40 m, Experience 120 m, Projects 260 m, Tools 480 m, Contact 1000 m), Skip to menu, slim depth marker. Each section's real depth is its `data-depth`. Colour tokens at the top of the CSS. Edit words directly in the HTML.
 - `v4/deep.js`: the manta ray (a real 3D mesh, shaped and flapped in its vertex shader) rendered to one pixel per character cell, then drawn as glyphs with the water or marine snow. Lowers its character count automatically on slow phones.
-- `v4/deep.js` scenes: last light (About), currents (Experience), one abstract motif per project drawn inside its `.proj__scene` box, ribbons (Tools), the ember seafloor (Contact). The scene dims under text, and the ray swims out of view when there's no open water on screen.
+- `v4/deep.js` scenes: last light (About), currents (Experience), one abstract motif per project drawn inside its `.proj__scene` box, ribbons (Tools), the ember seafloor (Contact). The scene and the ray dim under text. The ray roams the whole screen, keeps to open water when there is room, and follows the cursor on desktop.
 - `v4/main.js`: scroll to depth (interpolated between sections), which scene is showing, headings that resolve from characters once, fade-ins, and the no-3D fallback.
 - The Resume button still points at the placeholder `assets/resume.pdf`.
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
