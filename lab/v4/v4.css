@@ -149,3 +149,12 @@ main { position: relative; z-index: 5; }
 @media (prefers-reduced-motion: reduce) {
   .hero__role, .hero__line, .hero__actions { animation-duration: .01s; }
 }
+
+/* project scenes you can play with */
+.proj__scene { position: relative; cursor: crosshair; }
+.proj__scene::after {
+  content: "Move over it"; position: absolute; right: 0; bottom: -22px;
+  font: 400 .6875rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(232, 239, 234, .45);
+}
+@media (hover: none) { .proj__scene::after { content: "Touch it"; } }
+.no-3d .proj__scene { display: none; }

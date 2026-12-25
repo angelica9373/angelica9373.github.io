@@ -55,7 +55,7 @@ const depthNow = $("#depthNow");
 const MAX_M = 1000;
 const stops = [...document.querySelectorAll("[data-depth]")];
 const projects = [...document.querySelectorAll(".proj")];
-const calmEls = [...document.querySelectorAll(".bar, .hero__text, .sec__text, .lights, .proj__text")];
+const calmEls = [...document.querySelectorAll(".bar, .hero__text, .sec__text, .lights, .proj__text, .proj__scene")];
 let deep = null, lastSec = null;
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // how much a section fills the view (0 far away, 1 centered)

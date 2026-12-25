@@ -24,9 +24,11 @@ const SETS = {
   fill: " .,:;-=+*",
   line: "-\\|/",
   digit: "0123456789",
+  fish: "<>o",
 };
-const GLYPHS = SETS.water + SETS.fill + SETS.line + SETS.digit;
+const GLYPHS = SETS.water + SETS.fill + SETS.line + SETS.digit + SETS.fish;
 const OFF = { water: 0, fill: SETS.water.length, line: SETS.water.length + SETS.fill.length, digit: SETS.water.length + SETS.fill.length + SETS.line.length };
+OFF.fish = OFF.digit + SETS.digit.length;
 
 const v3 = (c) => new THREE.Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -129,7 +131,9 @@ const QUAD_VERT = /* glsl */ `
 `;
 const QUAD_FRAG = /* glsl */ `
   precision highp float;
-  uniform sampler2D uData, uAtlas;
+  uniform sampler2D uData, uAtlas, uFish;
+  uniform vec3 uPtr;           // pointer (uv) and how active it is
+  uniform float uStreamT;
   uniform vec2 uRes, uCell, uGrid;
   uniform float uTime, uSurface, uDepth, uRayLight, uGlyphs;
   uniform vec4 uRipples[4];
@@ -256,24 +260,33 @@ const QUAD_FRAG = /* glsl */ `
       vec2 cq = (uCell / uRes) / (uSlot.zw - uSlot.xy);       // one cell, in box units
       float p = clamp(uSlotP, 0.0, 1.0);
       float ep = p * p * (3.0 - 2.0 * p);
+      // scrolling only takes some scenes part of the way; the pointer does the rest
+      ep = min(ep, uSlotKind < 0.5 ? 0.75 : (uSlotKind < 2.5 ? 0.3 : 1.0));
+      // the pointer, in box units; act = 1 while it's over (or touching) this box
+      vec2 pq = (uPtr.xy - uSlot.xy) / (uSlot.zw - uSlot.xy);
+      float act = uPtr.z * step(0.0, pq.x) * step(pq.x, 1.0) * step(0.0, pq.y) * step(pq.y, 1.0);
+      float pd = length((q - pq) / cq * vec2(1.0, 0.62));   // distance to the pointer, in cells
       if (uSlotKind < 0.5) {
         // many scattered lights gather into one
         for (int i = 0; i < 22; i++) {
           float fi = float(i);
           vec2 st = vec2(hash(vec2(fi, 1.0)), hash(vec2(fi, 2.0))) * 0.9 + 0.05;
-          vec2 pos = mix(st, vec2(0.5) + 0.02 * vec2(sin(uTime + fi), cos(uTime * 1.3 + fi)), ep);
+          vec2 home = mix(vec2(0.5), pq, act);
+          float g2 = max(ep, act);
+          vec2 pos = mix(st, home + 0.02 * vec2(sin(uTime + fi), cos(uTime * 1.3 + fi)), g2 * (0.7 + 0.3 * hash(vec2(fi, 5.0))));
           vec2 dq = abs(q - pos) / cq;
           if (dq.x < 0.55 && dq.y < 0.55) { pm = 0.6 + 0.4 * ep; pIdx = ${OFF.water.toFixed(1)} + (ep > 0.9 ? 8.0 : 7.0); pCol = mix(cBone, cMint, ep); }
         }
-        float rc = length((q - 0.5) / cq);
-        float core = exp(-pow(rc / 4.5, 2.0)) * ep;
+        float rc = length((q - mix(vec2(0.5), pq, act)) / cq);
+        float core = exp(-pow(rc / 4.5, 2.0)) * max(ep, act);
         if (core > 0.12 && core > pm * 0.8) { pm = core; pIdx = ${OFF.water.toFixed(1)} + clamp(floor(core * 8.0) + 1.0, 2.0, 8.0); pCol = mix(cBone, cMint, core); }
       } else if (uSlotKind < 1.5) {
         // a dense wall of characters clears to a few bright lines
         float hh = hash(cell);
         bool line = abs(q.y - 0.32) < cq.y * 0.5 || abs(q.y - 0.5) < cq.y * 0.5 || abs(q.y - 0.68) < cq.y * 0.5;
-        if (line) { pm = 0.5 + 0.5 * ep; pIdx = ${OFF.line.toFixed(1)}; pCol = mix(cBone, cMint, ep); }
-        else if (hh > ep * 1.05) { pm = 0.35 + 0.3 * hash(cell + 3.0); pIdx = ${OFF.fill.toFixed(1)} + 2.0 + floor(hash(cell + floor(uTime * 2.0)) * 7.0); pCol = cBone * 0.7; }
+        float wipe = act * (1.0 - smoothstep(5.0, 8.0, pd));
+        if (line) { pm = 0.5 + 0.5 * max(ep, wipe); pIdx = ${OFF.line.toFixed(1)}; pCol = mix(cBone, cMint, max(ep, wipe)); }
+        else if (hh > ep * 1.05 && hh > wipe * 1.05) { pm = 0.35 + 0.3 * hash(cell + 3.0); pIdx = ${OFF.fill.toFixed(1)} + 2.0 + floor(hash(cell + floor(uTime * 2.0)) * 7.0); pCol = cBone * 0.7; }
       } else if (uSlotKind < 2.5) {
         // seafloor contour lines become a neighborhood map
         float f = noise(q * 3.2 + 1.7) * 5.0;
@@ -283,30 +296,37 @@ const QUAD_FRAG = /* glsl */ `
         vec2 blk = floor(q * vec2(5.0, 4.0));
         vec2 ctr = (blk + 0.5) / vec2(5.0, 4.0);
         float store = step(0.55, hash(blk)) * step(abs(q.x - ctr.x), cq.x * 0.5) * step(abs(q.y - ctr.y), cq.y * 0.5);
-        float m1 = contour * (1.0 - ep), m2 = street * ep;
+        float lens = act * (1.0 - smoothstep(6.0, 10.0, pd));
+        float ep2 = max(ep, lens);
+        float m1 = contour * (1.0 - ep2), m2 = street * ep2;
         if (m1 > 0.3) { pm = 0.45 * m1; pIdx = ${OFF.water.toFixed(1)} + 5.0; pCol = cTeal * 3.4; }
         if (m2 > 0.3) { pm = 0.5 * m2; pIdx = ${OFF.water.toFixed(1)} + 1.0 + step(gq.y, cq.y * 1.9) * 3.0; pCol = cBone * 0.8; }
-        if (store > 0.5 && ep > 0.6) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cMint; }
+        if (store > 0.5 && ep2 > 0.6) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cMint; }
       } else if (uSlotKind < 3.5) {
         // a stream of digits halts, corrects, then flows again
-        float tc = mod(uTime, 6.0);
+        float tc = mod(uStreamT, 6.0);
         float te = tc < 3.0 ? tc : (tc < 4.4 ? 3.0 : tc - 1.4);
-        te += floor(uTime / 6.0) * 4.6;
+        te += floor(uStreamT / 6.0) * 4.6;
         float colSpeed = 0.7 + hash(vec2(cell.x, 9.0)) * 0.8;
         vec2 key = vec2(cell.x, floor(cell.y + te * colSpeed * 6.0));
         if (hash(key) > 0.45) { pm = 0.4 + 0.3 * hash(key + 1.0); pIdx = ${OFF.digit.toFixed(1)} + floor(hash(key + 2.0) * 10.0); pCol = cBone * 0.75; }
-        bool halted = tc > 3.0 && tc < 4.4;
-        if (halted && abs(q.y - 0.5) < cq.y * 0.5) { pm = 1.0; pCol = cMint; pIdx = ${OFF.digit.toFixed(1)} + floor(hash(vec2(cell.x, 77.0)) * 10.0); }
+        bool halted = (tc > 3.0 && tc < 4.4) || act > 0.5;
+        float hy = act > 0.5 ? pq.y : 0.5;
+        if (halted && abs(q.y - hy) < cq.y * 0.5) { pm = 1.0; pCol = cMint; pIdx = ${OFF.digit.toFixed(1)} + floor(hash(vec2(cell.x, 77.0)) * 10.0); }
       } else {
         // a dim nationwide field of points; new ones light up near home, and a
         // sweep goes out once a week (once every few seconds here)
         vec2 c = vec2(0.5);
         float h1 = hash(cell * 0.73 + 4.0);
         if (h1 > 0.9) { pm = 0.45; pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cTeal * 4.0; }
-        float rd = length((q - c) / cq * vec2(1.0, 0.62));
-        float sweep = mod(uTime * 0.35, 1.0) * 34.0;
+        vec2 sc0 = mix(c, pq, act);
+        float rd = length((q - sc0) / cq * vec2(1.0, 0.62));
+        // hidden competitors light up under the pointer
+        float h2 = hash(cell * 1.31 + 9.0);
+        if (act > 0.5 && h2 > 0.93 && pd < 9.0) { pm = 1.0 - pd / 12.0; pIdx = ${OFF.fish.toFixed(1)} + 2.0; pCol = cMint; }
+        float sweep = mod(uTime * (0.35 + 0.4 * act), 1.0) * 34.0;
         float ring = 1.0 - smoothstep(0.0, 1.2, abs(rd - sweep));
-        if (ring > 0.3 && pm < 0.5) { pm = 0.35 * ring * (1.0 - sweep / 34.0); pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cMint * 0.8; }
+        if (ring > 0.3 && pm < 0.3) { pm = 0.35 * ring * (1.0 - sweep / 34.0); pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cMint * 0.8; }
         for (int i = 0; i < 7; i++) {
           float fi = float(i);
           float ang = fi * 2.39 + 0.4, rr = 0.12 + 0.05 * fi;
@@ -368,7 +388,9 @@ const QUAD_FRAG = /* glsl */ `
         col += ink * g * (0.3 + 0.6 * wb) * mix(1.0, calm, 0.7);
       }
       if (snow > 0.0) col += cBone * glyph(${OFF.water.toFixed(1)} + 1.0, local) * snow * 0.5 * calm;
-      if (pm > 0.02) col += pCol * glyph(pIdx, local) * (0.45 + 0.75 * pm);
+      vec4 fsh = texelFetch(uFish, ivec2(cell), 0);
+      if (fsh.b > 0.5) col += mix(cTeal * 3.5, cMint, fsh.r) * glyph(floor(fsh.g * 255.0 + 0.5), local) * (0.55 + 0.9 * fsh.r) * (0.2 + 0.8 * calm);
+      else if (pm > 0.02) col += pCol * glyph(pIdx, local) * (0.7 + 1.0 * pm);
       else if (sc > 0.02) col += sCol * glyph(sIdx, local) * (0.4 + 0.8 * sc) * calm;
     }
     col += mix(cMint, cEmber, uWarm) * glow * 0.32 * uRayLight;
@@ -481,6 +503,7 @@ export class Deep {
       uZone: { value: new THREE.Vector4() }, uFloor: { value: 0 }, uWarm: { value: 0 }, uScroll: { value: 0 },
       uSlot: { value: new THREE.Vector4() }, uSlotKind: { value: 0 }, uSlotP: { value: 0 }, uSlotA: { value: 0 },
       uCalm: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uCalmN: { value: 0 },
+      uFish: { value: null }, uPtr: { value: new THREE.Vector3() }, uStreamT: { value: 0 },
     };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: QUAD_VERT, fragmentShader: QUAD_FRAG, uniforms: this.quadU, depthTest: false, depthWrite: false }));
     this.quad.frustumCulled = false;
@@ -515,6 +538,7 @@ export class Deep {
     const cw = (phone ? 6 : 8) + this.quality, ch = Math.round(cw * 1.6);
     const cols = Math.ceil(W / cw), rows = Math.ceil(H / ch);
     this.grid = { cols, rows, cw, ch };
+    this._fishResize(cols, rows);
     if (this.target) this.target.dispose();
     this.target = new THREE.WebGLRenderTarget(cols, rows, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
     this.quadU.uData.value = this.target.texture;
@@ -602,8 +626,12 @@ export class Deep {
 
   _bindInput() {
     let down = null;
-    const isOpenWater = (el) => !el.closest("a, button, input, p, h1, h2, h3, li, nav, .bar");
-    addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), el: e.target }; });
+    const isOpenWater = (el) => !el.closest("a, button, input, p, h1, h2, h3, li, nav, .bar, .proj__scene");
+    addEventListener("pointerdown", (e) => {
+      down = { x: e.clientX, y: e.clientY, t: performance.now(), el: e.target };
+      // touch: a finger counts as "the pointer" for a few seconds (project scenes, fish)
+      if (e.pointerType !== "mouse") this.touch = { x: e.clientX, y: e.clientY, at: performance.now() };
+    });
     addEventListener("pointerup", (e) => {
       if (!down) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t;
@@ -612,6 +640,7 @@ export class Deep {
     });
     addEventListener("pointermove", (e) => {
       if (e.pointerType === "mouse") this.pointer = { x: e.clientX, y: e.clientY, at: performance.now() };
+      else if (this.touch) this.touch = { x: e.clientX, y: e.clientY, at: performance.now() };
     });
     document.addEventListener("mouseleave", () => (this.pointer = null));
   }
@@ -632,7 +661,7 @@ export class Deep {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this._last) / 1000);
     this._last = now;
-    this.time += dt;
+    this.time += dt; this._dt = dt;
     this._adapt(dt);
     this._swim(dt);
     this._render();
@@ -667,7 +696,8 @@ export class Deep {
     // drift toward a tap, or follow the cursor on desktop
     let pull = 0;
     if (this.attract && t < this.attract.until) { goal.x = this.attract.x; goal.z = this.attract.z; pull = 1; }
-    else if (this.pointer) {
+    else if (this.pointer && !this.keepout().some((r) => this.pointer.x > r.left && this.pointer.x < r.right && this.pointer.y > r.top && this.pointer.y < r.bottom)) {
+      // follow the cursor, except while it's over text or a project scene
       const pw = this.screenToWorld(this.pointer.x, this.pointer.y);
       goal.x = pw.x; goal.z = pw.z; pull = 0.5;
     }
@@ -716,8 +746,118 @@ export class Deep {
     this.rayU.uGlide.value = 1;
   }
 
+  // ---------------- glowing fish ----------------
+  // Small schools of character fish (><> and <><), simulated on the CPU in
+  // character cells and written into a tiny image the glyph pass reads.
+  _fishResize(cols, rows) {
+    const old = this.fishGrid;
+    this.fishGrid = { cols, rows };
+    if (!this.fishCanvas) {
+      this.fishCanvas = document.createElement("canvas");
+      this.fishCtx = this.fishCanvas.getContext("2d", { willReadFrequently: false });
+    }
+    this.fishCanvas.width = cols; this.fishCanvas.height = rows;
+    this.fishImg = this.fishCtx.createImageData(cols, rows);
+    if (this.fishTex) this.fishTex.dispose();
+    this.fishTex = new THREE.CanvasTexture(this.fishCanvas);
+    this.fishTex.minFilter = this.fishTex.magFilter = THREE.NearestFilter;
+    this.fishTex.generateMipmaps = false; this.fishTex.flipY = false;
+    this.quadU.uFish.value = this.fishTex;
+    // (re)seed the schools when the grid changes size a lot
+    if (!this.fish || !old || Math.abs(old.cols - cols) > 8) this._fishSeed(cols, rows);
+  }
+
+  _fishSeed(cols, rows) {
+    const phone = cols < 90;
+    const schools = phone ? 2 : 3, per = phone ? 7 : 9;
+    this.fish = []; this.schools = [];
+    for (let k = 0; k < schools; k++) {
+      const sc = { x: Math.random() * cols, y: rows * (0.2 + 0.6 * Math.random()), dir: Math.random() < 0.5 ? -1 : 1, ph: Math.random() * 10 };
+      this.schools.push(sc);
+      for (let i = 0; i < per; i++) {
+        this.fish.push({ s: k, x: sc.x + (Math.random() - 0.5) * 10, y: sc.y + (Math.random() - 0.5) * 6, vx: sc.dir * 5, vy: 0, fright: 0 });
+      }
+    }
+  }
+
+  _fishStep(dt) {
+    const { cols, rows } = this.fishGrid, t = this.time;
+    const cw = this.W / cols, ch = this.H / rows;
+    // what scares them: the cursor or a finger, and the ray itself
+    const now = performance.now();
+    const threats = [];
+    const p = this.touch && now - this.touch.at < 2500 ? this.touch : this.pointer;
+    if (p) threats.push({ x: p.x / cw, y: rows - p.y / ch, r: 9 });
+    const rs = this.worldToScreen(this.pos);
+    threats.push({ x: rs.x / cw, y: rows - rs.y / ch, r: 7 });
+    for (const sc of this.schools) {
+      // each school drifts across the screen in a slow wave, then wraps round
+      sc.x += sc.dir * 3.2 * dt;
+      sc.y += Math.sin(t * 0.3 + sc.ph) * 1.2 * dt;
+      sc.y = Math.max(rows * 0.12, Math.min(rows * 0.88, sc.y));
+      if (sc.x < -20) sc.x = cols + 20; if (sc.x > cols + 20) sc.x = -20;
+    }
+    for (const f of this.fish) {
+      const sc = this.schools[f.s];
+      let ax = (sc.x - f.x) * 0.6 + sc.dir * 2.0, ay = (sc.y - f.y) * 0.9 + Math.sin(t * 2 + f.x * 0.3) * 0.6;
+      // wrap with the school
+      if (f.x - sc.x > cols / 2) f.x -= cols + 40; else if (sc.x - f.x > cols / 2) f.x += cols + 40;
+      for (const th of threats) {
+        const dx = f.x - th.x, dy = (f.y - th.y) * 1.6, d = Math.hypot(dx, dy);
+        if (d < th.r) { const k = (1 - d / th.r) * 90; ax += (dx / (d + 0.01)) * k; ay += (dy / (d + 0.01)) * k; f.fright = 1; }
+      }
+      f.vx += ax * dt; f.vy += ay * dt;
+      const sp = Math.hypot(f.vx, f.vy), max = 5 + 22 * f.fright;
+      if (sp > max) { f.vx *= max / sp; f.vy *= max / sp; }
+      f.vx *= 1 - 0.6 * dt; f.vy *= 1 - 1.2 * dt;
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      f.fright = Math.max(0, f.fright - dt * 0.7);
+    }
+  }
+
+  _fishDraw() {
+    const { cols, rows } = this.fishGrid, img = this.fishImg, a = img.data;
+    a.fill(0);
+    const put = (x, y, glyph, b) => {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+      const i = (y * cols + x) * 4;
+      if (a[i + 2] && a[i] >= b) return;
+      a[i] = b; a[i + 1] = glyph; a[i + 2] = 255; a[i + 3] = 255;
+    };
+    const L = OFF.fish, R = OFF.fish + 1;
+    for (const f of this.fish) {
+      const right = f.vx >= 0, b = Math.round(255 * Math.min(1, 0.25 + 0.75 * f.fright));
+      // ><> swimming right, <>< swimming left
+      const s = right ? 1 : -1;
+      put(f.x - 2 * s, f.y, right ? R : L, b * 0.6);
+      put(f.x - s, f.y, right ? L : R, b * 0.85);
+      put(f.x, f.y, right ? R : L, b);
+    }
+    this.fishCtx.putImageData(img, 0, 0);
+    this.fishTex.needsUpdate = true;
+  }
+
   _render() {
     const d = this.depth;                      // 0..1 = 0..1000 m
+    if (this.fish) {
+      if (!this.reduced) this._fishStep(Math.min(0.05, this._dt || 0.016));
+      this._fishDraw();
+    }
+    // pointer for the project scenes: the mouse while it's recent, or a finger for a few seconds
+    {
+      const now = performance.now();
+      const tp = this.touch && now - this.touch.at < 2500 ? this.touch : null;
+      const mp = this.pointer && now - this.pointer.at < 4000 ? this.pointer : null;
+      const p = tp || mp;
+      if (p) this.quadU.uPtr.value.set(p.x / this.W, 1 - p.y / this.H, 1);
+      else this.quadU.uPtr.value.z = 0;
+      // the digit stream holds while you hold it
+      const U = this.quadU, inSlot = p && U.uSlotA.value > 0.05 && U.uSlotKind.value === 3 &&
+        U.uPtr.value.x > U.uSlot.value.x && U.uPtr.value.x < U.uSlot.value.z && U.uPtr.value.y > U.uSlot.value.y && U.uPtr.value.y < U.uSlot.value.w;
+      this._streamT = (this._streamT || 0) + (inSlot ? 0 : (this._dt || 0.016));
+      U.uStreamT.value = this._streamT;
+    }
     const z = this.zones || [0, 0, 0, 0], fl = this.floor || 0;
     this._pulse = Math.max(0, (this._pulse || 0) - 0.012);
     this.rayU.uTime.value = this.time;

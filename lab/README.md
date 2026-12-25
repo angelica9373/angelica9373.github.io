@@ -46,5 +46,7 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 - `v4/deep.js`: the manta ray (a real 3D mesh, shaped and flapped in its vertex shader) rendered to one pixel per character cell, then drawn as glyphs with the water or marine snow. Lowers its character count automatically on slow phones.
 - `v4/deep.js` scenes: last light (About), currents (Experience), one abstract motif per project drawn inside its `.proj__scene` box, ribbons (Tools), the ember seafloor (Contact). The scene and the ray dim under text. The ray roams the whole screen, keeps to open water when there is room, and follows the cursor on desktop.
 - `v4/main.js`: scroll to depth (interpolated between sections), which scene is showing, headings that resolve from characters once, fade-ins, and the no-3D fallback.
+- Fish: small schools of `><>` character fish, simulated on the CPU in `deep.js` (`_fishStep`) and written to a tiny image the glyph pass reads. They scatter from the cursor, a finger and the ray.
+- Project scenes react to the pointer (hover on desktop, touch on phones): lights gather to it, the wall clears under it, a lens shows the street map, holding stops the digit stream, competitors light up near it.
 - The Resume button still points at the placeholder `assets/resume.pdf`.
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
