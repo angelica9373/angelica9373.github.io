@@ -39,3 +39,10 @@ Full credits are in `content.js` and shown on each page.
 - `v3/scenery.js`: the deep canvas (fish schools, jellyfish, kelp, wreck, reef, grotto, trench + whale, seafloor).
 - `v3/sprout3d.js`: Sprout in Three.js (`vendor/three.js` is a trimmed build of three r188). The "Waves" look adapts code by @leo.code.art; keep the credit.
 - `v3/puzzles.js`: edit `GROUPS` (Sort the catch) and `ANSWERS` (the dive, depth = rarity).
+
+## v4: `v4/` (in progress)
+Built from the v4 design brief. Everything in the scene is glowing characters; everything readable is plain HTML.
+- `v4/index.html` + `v4/v4.css`: the first screen (name, role, line, Resume, Dive in), Skip to menu, slim depth marker. Colour tokens at the top of the CSS.
+- `v4/deep.js`: the manta ray (a real 3D mesh, shaped and flapped in its vertex shader) rendered to one pixel per character cell, then drawn as glyphs with the water or marine snow. Lowers its character count automatically on slow phones.
+- `v4/main.js`: scroll to depth, Skip to menu, heading that resolves from characters, and the no-3D fallback.
+- Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
