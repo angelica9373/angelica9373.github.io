@@ -124,11 +124,25 @@ main { position: relative; z-index: 5; }
 .facts dd.mono { font: 400 .875rem/1.6 var(--mono); color: var(--bone-dim); }
 .note { margin-top: 28px !important; font: 400 .75rem/1.5 var(--mono) !important; color: rgba(232, 239, 234, .45) !important; }
 
-/* tools */
-.tools { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.tools li { display: grid; gap: 2px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
-.tools strong { font: 500 1.125rem var(--sans); }
-.tools span { font-size: 1rem; color: var(--bone-dim); }
+/* tools, grouped */
+.tools__key { font: 400 .75rem/1.4 var(--mono) !important; color: rgba(232, 239, 234, .5) !important; }
+.tgroups { display: grid; gap: 22px; margin-top: 10px; }
+.tgroup { border-top: 1px solid var(--rule); padding-top: 14px; }
+.tgroup h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font: 400 .75rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.chips li { font-size: 1rem; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 999px; color: var(--bone); }
+.chips sup { font: 400 .625rem var(--mono); color: var(--bone-dim); margin-left: 4px; vertical-align: .35em; letter-spacing: .04em; }
+.tgroup--ai .chips li { border-color: rgba(140, 245, 196, .35); }
+/* the little robot, drawn in characters like the rest of the deep */
+.bot { font: 500 .875rem var(--mono); color: var(--mint); text-shadow: 0 0 8px rgba(140, 245, 196, .7); letter-spacing: 0; text-transform: none; }
+.bot__eyes::before { content: "[°_°]"; }
+@media (prefers-reduced-motion: no-preference) {
+  .bot { animation: bot-bob 3.2s ease-in-out infinite; display: inline-block; }
+  .bot__eyes::before { animation: bot-blink 4.5s steps(1) infinite; }
+}
+@keyframes bot-bob { 50% { transform: translateY(-2px); } }
+@keyframes bot-blink { 0%, 93%, 100% { content: "[°_°]"; } 94%, 97% { content: "[-_-]"; } }
+@media (min-width: 900px) { .tgroups { grid-template-columns: 1fr 1fr; } .tgroup:first-child { grid-column: 1 / -1; } }
 
 /* contact, on the seafloor */
 .sec--contact { min-height: 100svh; display: flex; align-items: flex-start; padding-top: 12svh; }
@@ -149,3 +163,12 @@ main { position: relative; z-index: 5; }
 @media (prefers-reduced-motion: reduce) {
   .hero__role, .hero__line, .hero__actions { animation-duration: .01s; }
 }
+
+/* project scenes you can play with */
+.proj__scene { position: relative; cursor: crosshair; }
+.proj__scene::after {
+  content: "Move over it"; position: absolute; right: 0; bottom: -22px;
+  font: 400 .6875rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(232, 239, 234, .45);
+}
+@media (hover: none) { .proj__scene::after { content: "Touch it"; } }
+.no-3d .proj__scene { display: none; }
