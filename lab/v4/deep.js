@@ -287,7 +287,7 @@ const QUAD_FRAG = /* glsl */ `
         if (m1 > 0.3) { pm = 0.45 * m1; pIdx = ${OFF.water.toFixed(1)} + 5.0; pCol = cTeal * 3.4; }
         if (m2 > 0.3) { pm = 0.5 * m2; pIdx = ${OFF.water.toFixed(1)} + 1.0 + step(gq.y, cq.y * 1.9) * 3.0; pCol = cBone * 0.8; }
         if (store > 0.5 && ep > 0.6) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cMint; }
-      } else {
+      } else if (uSlotKind < 3.5) {
         // a stream of digits halts, corrects, then flows again
         float tc = mod(uTime, 6.0);
         float te = tc < 3.0 ? tc : (tc < 4.4 ? 3.0 : tc - 1.4);
@@ -297,6 +297,26 @@ const QUAD_FRAG = /* glsl */ `
         if (hash(key) > 0.45) { pm = 0.4 + 0.3 * hash(key + 1.0); pIdx = ${OFF.digit.toFixed(1)} + floor(hash(key + 2.0) * 10.0); pCol = cBone * 0.75; }
         bool halted = tc > 3.0 && tc < 4.4;
         if (halted && abs(q.y - 0.5) < cq.y * 0.5) { pm = 1.0; pCol = cMint; pIdx = ${OFF.digit.toFixed(1)} + floor(hash(vec2(cell.x, 77.0)) * 10.0); }
+      } else {
+        // a dim nationwide field of points; new ones light up near home, and a
+        // sweep goes out once a week (once every few seconds here)
+        vec2 c = vec2(0.5);
+        float h1 = hash(cell * 0.73 + 4.0);
+        if (h1 > 0.9) { pm = 0.45; pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cTeal * 4.0; }
+        float rd = length((q - c) / cq * vec2(1.0, 0.62));
+        float sweep = mod(uTime * 0.35, 1.0) * 34.0;
+        float ring = 1.0 - smoothstep(0.0, 1.2, abs(rd - sweep));
+        if (ring > 0.3 && pm < 0.5) { pm = 0.35 * ring * (1.0 - sweep / 34.0); pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cMint * 0.8; }
+        for (int i = 0; i < 7; i++) {
+          float fi = float(i);
+          float ang = fi * 2.39 + 0.4, rr = 0.12 + 0.05 * fi;
+          vec2 pos = c + vec2(cos(ang) * rr * 0.62, sin(ang) * rr);
+          float on = step(fi / 7.0, ep);
+          vec2 dq = abs(q - pos) / cq;
+          if (on > 0.5 && dq.x < 0.55 && dq.y < 0.55) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 8.0; pCol = cMint; }
+        }
+        vec2 dh = abs(q - c) / cq;
+        if (dh.x < 0.55 && dh.y < 0.55) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cBone; }
       }
       pm *= uSlotA;
     }
@@ -638,9 +658,10 @@ export class Deep {
     // drift toward a tap (or a resting cursor on desktop), then return to the path
     let pull = 0;
     if (this.attract && t < this.attract.until) { goal.x = this.attract.x; goal.z = this.attract.z; pull = 1; }
-    else if (this.pointer && performance.now() - this.pointer.at < 2500) {
+    else if (this.pointer) {
+      // desktop: the ray follows the cursor (still kept off the text below)
       const pw = this.screenToWorld(this.pointer.x, this.pointer.y);
-      goal.lerp(new THREE.Vector3(pw.x, goal.y, pw.z), 0.35);
+      goal.x = pw.x; goal.z = pw.z; pull = 0.5;
     }
     // never let the goal sit over text: clamp it into the free rect (with a margin for the wings)
     const gs = this.worldToScreen(goal);
@@ -653,7 +674,7 @@ export class Deep {
     // no open water big enough on screen (a phone mid-section): the ray swims out of
     // view rather than over the words, and comes back at the next stretch of open water
     const room = Math.min(free.right - free.left, (free.bottom - free.top) * 2.2);
-    this.parked = !pull && room < span * 0.8;
+    this.parked = pull < 1 && room < span * 0.8;
     if (this.parked) {
       const above = free.top + (free.bottom - free.top) / 2 < this.H / 2;
       gs.y = above ? -span * 0.9 : this.H + span * 0.5;
@@ -665,7 +686,7 @@ export class Deep {
     // steer: a gentle seek with a cruising speed; mantas glide, so it's slow
     const to = goal.clone().sub(this.pos); to.y = 0;
     const dist = to.length();
-    const cruise = (pull ? 1.15 : this.parked ? 2.4 : 0.55) * this.baseScale;
+    const cruise = (this.parked ? 2.4 : pull ? 1.15 : 0.55) * this.baseScale;
     const desired = to.normalize().multiplyScalar(Math.min(cruise, dist * 0.9));
     this.vel.x = damp(this.vel.x, desired.x, 1.1, dt);
     this.vel.z = damp(this.vel.z, desired.z, 1.1, dt);

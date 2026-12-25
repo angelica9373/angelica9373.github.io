@@ -81,8 +81,8 @@ function onScroll() {
   const zone = (id) => presence(document.getElementById(id));
   // project scene: the one nearest the middle of the screen
   let slot = null, best = 0;
-  projects.forEach((el, kind) => {
-    const box = el.querySelector(".proj__scene"), r = box.getBoundingClientRect();
+  projects.forEach((el) => {
+    const box = el.querySelector(".proj__scene"), r = box.getBoundingClientRect(), kind = +box.dataset.scene;
     const a = clamp01(1 - Math.abs(r.top + r.height / 2 - innerHeight / 2) / (innerHeight * 0.75));
     if (a > best) { best = a; slot = { rect: r, kind, a: Math.min(1, a * 1.6), p: clamp01((innerHeight * 0.95 - r.top) / (innerHeight * 0.75)) }; }
   });
