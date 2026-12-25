@@ -24,7 +24,7 @@ const SETS = {
   fill: " .,:;-=+*",
   line: "-\\|/",
   digit: "0123456789",
-  fish: "<>o°.",
+  fish: "<>o°.()_'^",
 };
 const GLYPHS = SETS.water + SETS.fill + SETS.line + SETS.digit + SETS.fish;
 const OFF = { water: 0, fill: SETS.water.length, line: SETS.water.length + SETS.fill.length, digit: SETS.water.length + SETS.fill.length + SETS.line.length };
@@ -442,12 +442,23 @@ const QUAD_FRAG = /* glsl */ `
         if (l > 0.06) col += mix(accent * 0.45, accent, l) * glyph(${OFF.water.toFixed(1)} + clamp(floor(l * 8.0) + 1.0, 1.0, 7.0), local) * (0.35 + 0.9 * l) * (0.35 + 0.65 * calm);
       }
       vec4 fsh = texelFetch(uFish, ivec2(cell), 0);
-      vec3 fc = fsh.b > 0.9 ? cAqua : (fsh.b > 0.7 ? mix(cCoral, cGold, 0.35) : cBone);
+      float fk = floor(fsh.b * 255.0 + 0.5);
+      vec3 fc = fk > 250.0 ? cAqua : fk > 225.0 ? cMint : fk > 205.0 ? mix(cCoral, cGold, 0.35) : fk > 185.0 ? cGold : fk > 165.0 ? mix(cViolet, cBone, 0.3) : cBone;
       if (fsh.b > 0.5) col += mix(fc * 0.45, fc, fsh.r) * glyph(floor(fsh.g * 255.0 + 0.5), local) * (0.7 + 1.1 * fsh.r) * (0.3 + 0.7 * calm);
       else if (pm > 0.02) col += pCol * glyph(pIdx, local) * (0.7 + 1.0 * pm);
       else if (sc > 0.02) col += sCol * glyph(sIdx, local) * (0.4 + 0.8 * sc) * calm;
     }
     col += mix(cMint, cEmber, uWarm) * glow * 0.32 * uRayLight;
+
+    // ---- gentle swells keep rolling in while we're near the surface ----
+    if (uSurface > 0.05 && uIntro < 0.0) {
+      float u2 = cuv.x * 0.78 + (1.0 - cuv.y) * 0.22 + 0.03 * sin(cuv.y * 8.0 + uTime * 0.7);
+      float c2 = fract(uTime / 9.0) * 1.6 - 0.25;
+      float sw = exp(-pow((u2 - c2) / 0.02, 2.0)) * smoothstep(0.3, 0.8, noise(cell * 0.3 + uTime));
+      float trail = step(0.0, c2 - u2) * exp(-(c2 - u2) * 9.0) * step(0.62, noise(cell * vec2(0.25, 0.4) - vec2(uTime * 0.8, 0.0)));
+      float g2 = max(sw, trail * 0.5) * uSurface * calm;
+      if (g2 > 0.05) col += mix(cAqua * 0.6, cBone, g2) * glyph(${OFF.water.toFixed(1)} + clamp(floor(g2 * 8.0) + 2.0, 2.0, 8.0), local) * (0.3 + 0.6 * g2);
+    }
 
     // ---- the opening wave: surf made of characters rolls across, then washes back ----
     if (uIntro >= 0.0 && uIntro < 3.9) {
@@ -860,7 +871,7 @@ export class Deep {
     this.fishTex.generateMipmaps = false; this.fishTex.flipY = false;
     this.quadU.uFish.value = this.fishTex;
     // (re)seed the schools when the grid changes size a lot
-    if (!this.fish || !old || Math.abs(old.cols - cols) > 8) this._fishSeed(cols, rows);
+    if (!this.fish || !old || Math.abs(old.cols - cols) > 8) { this._fishSeed(cols, rows); this._critSeed(cols, rows); }
   }
 
   _fishSeed(cols, rows) {
@@ -875,6 +886,76 @@ export class Deep {
         this.fish.push({ s: k, o: i * 0.7, x: sc.x + (Math.random() - 0.5) * 12, y: sc.y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 6, vy: 0, fright: 0 });
       }
     });
+  }
+
+  // ---------------- other sea creatures ----------------
+  // jellyfish in the upper water, an eel in the middle, an anglerfish's lure in
+  // the deep. Same character style, drawn into the fish image.
+  _critSeed(cols, rows) {
+    const r = Math.random;
+    this.crits = [
+      { k: "jelly", x: cols * 0.82, y: rows * 0.35, ph: r() * 6, from: 0.02, to: 0.36 },
+      { k: "jelly", x: cols * 0.18, y: rows * 0.65, ph: r() * 6, from: 0.05, to: 0.3, small: true },
+      { k: "jelly", x: cols * 0.6, y: rows * 0.15, ph: r() * 6, from: 0.1, to: 0.4, small: true },
+      { k: "eel", x: -20, y: rows * 0.7, ph: r() * 6, from: 0.1, to: 0.6, dir: 1 },
+      { k: "angler", x: cols * 0.3, y: rows * 0.3, ph: r() * 6, from: 0.45, to: 1.01 },
+    ];
+  }
+
+  _critStep(dt) {
+    const { cols, rows } = this.fishGrid, t = this.time, d = this.depth;
+    const cw = this.W / cols, ch = this.H / rows;
+    const p = this.touch && performance.now() - this.touch.at < 2500 ? this.touch : this.pointer;
+    for (const c of this.crits) {
+      const vis = Math.min(1, Math.max(0, Math.min((d - c.from) / 0.03, (c.to - d) / 0.03)));
+      c.a = damp(c.a || 0, vis, 2, dt);
+      if (c.k === "jelly") {
+        // pulse up, sink a little, drift with the water
+        const pulse = Math.max(0, Math.sin(t * 1.4 + c.ph));
+        c.y += (pulse * 2.2 - 0.5) * dt; c.x += Math.sin(t * 0.2 + c.ph) * 0.6 * dt;
+        if (p) { const dx = c.x - p.x / cw, dy = c.y - (rows - p.y / ch); const dd = Math.hypot(dx, dy * 1.6); if (dd < 12) { c.x += (dx / dd) * 6 * dt; c.y += (dy / dd) * 6 * dt; } }
+        if (c.y > rows + 4) c.y = -4; if (c.y < -6) c.y = rows + 3;
+        c.pulse = pulse;
+      } else if (c.k === "eel") {
+        c.x += c.dir * 5 * dt;
+        if (c.x > cols + 30) { c.dir = -1; c.y = rows * (0.25 + 0.5 * Math.random()); }
+        if (c.x < -30) { c.dir = 1; c.y = rows * (0.25 + 0.5 * Math.random()); }
+      } else {
+        c.x += Math.sin(t * 0.1 + c.ph) * 1.2 * dt; c.y += Math.cos(t * 0.13 + c.ph) * 0.6 * dt;
+        c.x = Math.max(6, Math.min(cols - 6, c.x)); c.y = Math.max(4, Math.min(rows - 4, c.y));
+      }
+    }
+  }
+
+  _critDraw(put) {
+    const t = this.time, F = OFF.fish;
+    const G = { "(": F + 5, ")": F + 6, "_": F + 7, "'": F + 8, "^": F + 9, ".": OFF.water + 1, "-": OFF.fill + 5, "~": OFF.water + 5, ":": OFF.fill + 3, ";": OFF.fill + 4, "|": OFF.line + 2, "o": F + 2, "°": F + 3, "<": F, ">": F + 1 };
+    const sprite = (rows, x0, y0, b, kind) => rows.forEach((row, j) => [...row].forEach((chr, i) => { if (chr !== " " && G[chr] !== undefined) put(x0 + i - row.length / 2, y0 - j, G[chr], b, kind); }));
+    for (const c of this.crits || []) {
+      if (!c.a || c.a < 0.02) continue;
+      const b = Math.round(255 * c.a);
+      if (c.k === "jelly") {
+        const sway = (j) => (Math.sin(t * 2 + j * 0.9 + c.ph) > 0 ? ";" : ":");
+        const open = c.pulse > 0.5;
+        const bell = c.small ? (open ? ["(^)"] : [".^."]) : (open ? [" .-^-. ", "(     )", " '-.-' "] : ["  .^.  ", " (   ) ", "  '-'  "]);
+        sprite(bell, c.x, c.y, b, 170);
+        const tl = c.small ? 2 : 4, tx = c.small ? [0] : [-2, 0, 2];
+        for (const ox of tx) for (let j = 0; j < tl; j++) put(c.x + ox + Math.round(Math.sin(t * 1.6 + j * 0.8 + ox) * 0.6), c.y - bell.length - j, G[sway(j + ox)], Math.round(b * (0.8 - j * 0.12)), 170);
+      } else if (c.k === "eel") {
+        const n = 16;
+        for (let i = 0; i < n; i++) {
+          const x = c.x - c.dir * i * 1.0, y = c.y + Math.sin(t * 2.5 - i * 0.55) * 1.4;
+          put(x, y, i === 0 ? G[c.dir > 0 ? ">" : "<"] : G[i % 3 === 0 ? "~" : "-"], Math.round(b * (1 - i / (n + 4))), 230);
+        }
+      } else {
+        // only the lure glows; the body is a faint outline behind it
+        const lx = c.x + 3, ly = c.y + 3 + Math.sin(t * 1.2 + c.ph) * 0.4;
+        put(lx, ly, G["o"], Math.round(255 * c.a), 190);
+        for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) put(lx + ox, ly + oy, G["."], Math.round(150 * c.a), 190);
+        put(c.x + 2, c.y + 2, G["'"], Math.round(b * 0.5), 190);
+        sprite(["   .---.   ", " (       > ", "   '---'   "], c.x, c.y, Math.round(b * 0.6), 150);
+      }
+    }
   }
 
   /** a burst or trail of character bubbles (screen px) */
@@ -963,6 +1044,7 @@ export class Deep {
       put(f.x, f.y, right ? R : L, b, kind);
     }
     const O = OFF.fish + 2, DEG = OFF.fish + 3, DOT = OFF.fish + 4;
+    this._critDraw(put);
     for (const b of this.bubbles || []) put(b.x, b.y, b.big ? O : b.life > 0.5 ? DEG : DOT, Math.round(255 * Math.min(1, b.life * 1.2)), 150);
     this.fishCtx.putImageData(img, 0, 0);
     this.fishTex.needsUpdate = true;
@@ -976,7 +1058,7 @@ export class Deep {
       if (it >= 3.9) this.introAt = -1;
     }
     if (this.fish) {
-      if (!this.reduced) this._fishStep(Math.min(0.05, this._dt || 0.016));
+      if (!this.reduced) { this._fishStep(Math.min(0.05, this._dt || 0.016)); this._critStep(Math.min(0.05, this._dt || 0.016)); }
       this._fishDraw();
     }
     // pointer for the project scenes: the mouse while it's recent, or a finger for a few seconds

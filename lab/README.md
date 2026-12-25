@@ -50,5 +50,6 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 - Project scenes react to the pointer (hover on desktop, touch on phones): lights gather to it, the wall clears under it, a lens shows the street map, holding stops the digit stream, competitors light up near it.
 - Opening wave: plays once per visit (sessionStorage `v4-wave`), skipped with reduced motion. Drawn in the glyph pass (`uIntro`), written from scratch.
 - Fish shapes: the main school swims into a shape per section (`SHAPES` in `deep.js`: bars, arrow, pin, robot, mail), placed in the biggest open patch of water on screen (`spot`, from `main.js`).
+- Other sea creatures (`_critSeed`/`_critStep`/`_critDraw` in `deep.js`): jellyfish in the upper water, an eel in the middle, an anglerfish lure in the deep, drawn into the fish image. Gentle swells keep rolling at the surface.
 - The Resume button still points at the placeholder `assets/resume.pdf`.
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
