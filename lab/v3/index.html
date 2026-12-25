@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Angelica Mora | Financial Data Analyst</title>
+  <meta name="description" content="Angelica Mora, Financial Data Analyst. Dive in.">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@600&display=swap">
+  <link rel="stylesheet" href="../v2/shared/v2.css">
+  <link rel="stylesheet" href="v3.css">
+</head>
+<body>
+  <!-- painterly filter: makes the little About scenes feel brushed, like the oils -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="paint" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <!-- the deep: water colour, rays, kelp, wreck, reef, grotto, trench, fish, jellyfish -->
+  <canvas id="deep" class="deep" aria-hidden="true"></canvas>
+
+  <a class="mark" href="#top" aria-label="Angelica Mora, back to the surface">
+    <span><span class="mark__name">Angelica Mora</span><span class="mark__role">Financial Data Analyst</span></span>
+  </a>
+
+  <nav class="gauge" aria-label="Depth and chapters">
+    <span class="gauge__scale" aria-hidden="true"></span>
+    <ol class="gauge__stops" id="stops"></ol>
+    <div class="gauge__now"><span id="depthNow">0</span> m</div>
+    <div class="sprout-host gauge__sprout" id="sprout"><i class="gauge__dot" aria-hidden="true"></i></div>
+  </nav>
+
+  <main id="chapters">
+    <section class="surface" id="top">
+      <canvas id="surfaceWater" aria-hidden="true"></canvas>
+      <div class="surface__copy">
+        <p class="ch-kicker hero__kicker"></p>
+        <h1 class="hero__name">Angelica <em>Mora</em></h1>
+        <p class="hero__lede"></p>
+        <div class="contact-row">
+          <a class="cta" href="#about">Dive in</a>
+          <a class="cta cta--ghost" href="../../assets/resume.pdf" target="_blank" rel="noopener">Résumé</a>
+        </div>
+      </div>
+      <p class="surface__hint" aria-hidden="true">Touch the water</p>
+      <svg class="surface__line" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 40 Q180 10 360 40 T720 40 T1080 40 T1440 40 V80 H0 Z"/>
+      </svg>
+    </section>
+  </main>
+
+  <footer class="seafloor">
+    <p class="foot__small">Paintings, all public domain: <span id="credits"></span>. Gallery illustrations are placeholders. Sprout&rsquo;s wave look is adapted from code by <a href="https://www.instagram.com/leo.code.art/" target="_blank" rel="noopener">@leo.code.art</a>. <a href="../">← Back to the lab</a></p>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
