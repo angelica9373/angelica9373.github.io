@@ -139,6 +139,17 @@ const QUAD_FRAG = /* glsl */ `
   uniform float uTime, uSurface, uDepth, uRayLight, uGlyphs;
   uniform vec4 uRipples[4];
   uniform vec3 cAbyss, cTeal, cBone, cMint, cEmber;
+  // ocean colours by depth (sunlit turquoise, blue, coral reef, violet deep)
+  const vec3 cAqua = vec3(0.50, 0.93, 0.95), cBlue = vec3(0.30, 0.55, 1.00), cCoral = vec3(1.00, 0.52, 0.44), cViolet = vec3(0.66, 0.55, 1.00), cGold = vec3(1.00, 0.78, 0.40);
+  vec3 depthBg(float d) {
+    vec3 c0 = vec3(0.035, 0.20, 0.235), c1 = vec3(0.030, 0.14, 0.20), c2 = vec3(0.025, 0.085, 0.17),
+         c3 = vec3(0.045, 0.06, 0.14), c4 = vec3(0.055, 0.04, 0.12), c5 = vec3(0.045, 0.03, 0.035);
+    if (d < 0.04) return mix(c0, c1, d / 0.04);
+    if (d < 0.12) return mix(c1, c2, (d - 0.04) / 0.08);
+    if (d < 0.26) return mix(c2, c3, (d - 0.12) / 0.14);
+    if (d < 0.48) return mix(c3, c4, (d - 0.26) / 0.22);
+    return mix(c4, c5, smoothstep(0.48, 1.0, d));
+  }
   // scene state from the page: x last light, y currents, z projects, w ribbons
   uniform vec4 uZone;
   uniform float uFloor, uWarm, uScroll, uSlotKind, uSlotP, uSlotA;
@@ -211,13 +222,13 @@ const QUAD_FRAG = /* glsl */ `
     if (uZone.x > 0.01) {
       float band = pow(max(0.0, sin(P.x * 6.0 + P.y * 1.2 + sin(P.y * 1.5 + uTime * 0.18) * 0.7)), 14.0);
       float l = band * smoothstep(0.1, 1.0, cuv.y) * 0.55 * uZone.x;
-      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + clamp(floor(l * 9.0) + 1.0, 1.0, 4.0); sCol = cBone * 0.8; }
+      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + clamp(floor(l * 9.0) + 1.0, 1.0, 4.0); sCol = mix(cBone, cAqua, 0.6) * 0.9; }
     }
     // 120 m: slow currents, very little movement
     if (uZone.y > 0.01) {
       float nn = noise(vec2(P.x * 1.4 - uTime * 0.035, P.y * 16.0));
       float l = smoothstep(0.80, 0.97, nn) * 0.42 * uZone.y;
-      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + 5.0; sCol = cTeal * 3.2; }
+      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + 5.0; sCol = cBlue * 0.7; }
     }
     // 480 m: ribbons of light
     if (uZone.w > 0.01) {
@@ -229,7 +240,7 @@ const QUAD_FRAG = /* glsl */ `
         rb = max(rb, exp(-dd * dd / 0.00045) * (0.55 + 0.45 * sin(P.x * 3.0 - uTime * 0.5 + fk * 1.7)));
       }
       float l = rb * 0.85 * uZone.w;
-      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + clamp(floor(l * 8.0) + 1.0, 1.0, 8.0); sCol = mix(cTeal * 3.0, cMint, smoothstep(0.2, 0.8, l)); }
+      if (l > sc) { sc = l; sIdx = ${OFF.water.toFixed(1)} + clamp(floor(l * 8.0) + 1.0, 1.0, 8.0); sCol = mix(cViolet * 0.7, mix(cViolet, cMint, 0.35), smoothstep(0.2, 0.8, l)); }
     }
     // 1000 m: the seafloor, with the only warm light on the site
     float floorY = 0.04 + uFloor * 0.24 + 0.03 * sin(P.x * 2.6) + 0.015 * sin(P.x * 8.0 + 1.0) + 0.03 * (noise(P * 3.0) - 0.5);
@@ -276,17 +287,17 @@ const QUAD_FRAG = /* glsl */ `
           float g2 = max(ep, act);
           vec2 pos = mix(st, home + 0.02 * vec2(sin(uTime + fi), cos(uTime * 1.3 + fi)), g2 * (0.7 + 0.3 * hash(vec2(fi, 5.0))));
           vec2 dq = abs(q - pos) / cq;
-          if (dq.x < 0.55 && dq.y < 0.55) { pm = 0.6 + 0.4 * ep; pIdx = ${OFF.water.toFixed(1)} + (ep > 0.9 ? 8.0 : 7.0); pCol = mix(cBone, cMint, ep); }
+          if (dq.x < 0.55 && dq.y < 0.55) { pm = 0.6 + 0.4 * ep; pIdx = ${OFF.water.toFixed(1)} + (ep > 0.9 ? 8.0 : 7.0); pCol = mix(cBone, cCoral, ep); }
         }
         float rc = length((q - mix(vec2(0.5), pq, act)) / cq);
         float core = exp(-pow(rc / 4.5, 2.0)) * max(ep, act);
-        if (core > 0.12 && core > pm * 0.8) { pm = core; pIdx = ${OFF.water.toFixed(1)} + clamp(floor(core * 8.0) + 1.0, 2.0, 8.0); pCol = mix(cBone, cMint, core); }
+        if (core > 0.12 && core > pm * 0.8) { pm = core; pIdx = ${OFF.water.toFixed(1)} + clamp(floor(core * 8.0) + 1.0, 2.0, 8.0); pCol = mix(cBone, cCoral, core); }
       } else if (uSlotKind < 1.5) {
         // a dense wall of characters clears to a few bright lines
         float hh = hash(cell);
         bool line = abs(q.y - 0.32) < cq.y * 0.5 || abs(q.y - 0.5) < cq.y * 0.5 || abs(q.y - 0.68) < cq.y * 0.5;
         float wipe = act * (1.0 - smoothstep(5.0, 8.0, pd));
-        if (line) { pm = 0.5 + 0.5 * max(ep, wipe); pIdx = ${OFF.line.toFixed(1)}; pCol = mix(cBone, cMint, max(ep, wipe)); }
+        if (line) { pm = 0.5 + 0.5 * max(ep, wipe); pIdx = ${OFF.line.toFixed(1)}; pCol = mix(cBone, cCoral, max(ep, wipe)); }
         else if (hh > ep * 1.05 && hh > wipe * 1.05) { pm = 0.35 + 0.3 * hash(cell + 3.0); pIdx = ${OFF.fill.toFixed(1)} + 2.0 + floor(hash(cell + floor(uTime * 2.0)) * 7.0); pCol = cBone * 0.7; }
       } else if (uSlotKind < 2.5) {
         // seafloor contour lines become a neighborhood map
@@ -300,9 +311,9 @@ const QUAD_FRAG = /* glsl */ `
         float lens = act * (1.0 - smoothstep(6.0, 10.0, pd));
         float ep2 = max(ep, lens);
         float m1 = contour * (1.0 - ep2), m2 = street * ep2;
-        if (m1 > 0.3) { pm = 0.45 * m1; pIdx = ${OFF.water.toFixed(1)} + 5.0; pCol = cTeal * 3.4; }
+        if (m1 > 0.3) { pm = 0.45 * m1; pIdx = ${OFF.water.toFixed(1)} + 5.0; pCol = cBlue * 0.65; }
         if (m2 > 0.3) { pm = 0.5 * m2; pIdx = ${OFF.water.toFixed(1)} + 1.0 + step(gq.y, cq.y * 1.9) * 3.0; pCol = cBone * 0.8; }
-        if (store > 0.5 && ep2 > 0.6) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cMint; }
+        if (store > 0.5 && ep2 > 0.6) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cCoral; }
       } else if (uSlotKind < 3.5) {
         // a stream of digits halts, corrects, then flows again
         float tc = mod(uStreamT, 6.0);
@@ -313,28 +324,28 @@ const QUAD_FRAG = /* glsl */ `
         if (hash(key) > 0.45) { pm = 0.4 + 0.3 * hash(key + 1.0); pIdx = ${OFF.digit.toFixed(1)} + floor(hash(key + 2.0) * 10.0); pCol = cBone * 0.75; }
         bool halted = (tc > 3.0 && tc < 4.4) || act > 0.5;
         float hy = act > 0.5 ? pq.y : 0.5;
-        if (halted && abs(q.y - hy) < cq.y * 0.5) { pm = 1.0; pCol = cMint; pIdx = ${OFF.digit.toFixed(1)} + floor(hash(vec2(cell.x, 77.0)) * 10.0); }
+        if (halted && abs(q.y - hy) < cq.y * 0.5) { pm = 1.0; pCol = cCoral; pIdx = ${OFF.digit.toFixed(1)} + floor(hash(vec2(cell.x, 77.0)) * 10.0); }
       } else {
         // a dim nationwide field of points; new ones light up near home, and a
         // sweep goes out once a week (once every few seconds here)
         vec2 c = vec2(0.5);
         float h1 = hash(cell * 0.73 + 4.0);
-        if (h1 > 0.9) { pm = 0.45; pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cTeal * 4.0; }
+        if (h1 > 0.9) { pm = 0.45; pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cBlue * 0.7; }
         vec2 sc0 = mix(c, pq, act);
         float rd = length((q - sc0) / cq * vec2(1.0, 0.62));
         // hidden competitors light up under the pointer
         float h2 = hash(cell * 1.31 + 9.0);
-        if (act > 0.5 && h2 > 0.93 && pd < 9.0) { pm = 1.0 - pd / 12.0; pIdx = ${OFF.fish.toFixed(1)} + 2.0; pCol = cMint; }
+        if (act > 0.5 && h2 > 0.93 && pd < 9.0) { pm = 1.0 - pd / 12.0; pIdx = ${OFF.fish.toFixed(1)} + 2.0; pCol = cCoral; }
         float sweep = mod(uTime * (0.35 + 0.4 * act), 1.0) * 34.0;
         float ring = 1.0 - smoothstep(0.0, 1.2, abs(rd - sweep));
-        if (ring > 0.3 && pm < 0.3) { pm = 0.35 * ring * (1.0 - sweep / 34.0); pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cMint * 0.8; }
+        if (ring > 0.3 && pm < 0.3) { pm = 0.35 * ring * (1.0 - sweep / 34.0); pIdx = ${OFF.water.toFixed(1)} + 3.0; pCol = cCoral * 0.8; }
         for (int i = 0; i < 7; i++) {
           float fi = float(i);
           float ang = fi * 2.39 + 0.4, rr = 0.12 + 0.05 * fi;
           vec2 pos = c + vec2(cos(ang) * rr * 0.62, sin(ang) * rr);
           float on = step(fi / 7.0, ep);
           vec2 dq = abs(q - pos) / cq;
-          if (on > 0.5 && dq.x < 0.55 && dq.y < 0.55) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 8.0; pCol = cMint; }
+          if (on > 0.5 && dq.x < 0.55 && dq.y < 0.55) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 8.0; pCol = cCoral; }
         }
         vec2 dh = abs(q - c) / cq;
         if (dh.x < 0.55 && dh.y < 0.55) { pm = 1.0; pIdx = ${OFF.water.toFixed(1)} + 7.0; pCol = cBone; }
@@ -357,11 +368,29 @@ const QUAD_FRAG = /* glsl */ `
     glow += texture2D(uData, cuv - tx * 2.5).g;
     glow /= 6.0;
 
-    vec3 bg = mix(cAbyss, cTeal, 0.32 * uSurface * (0.6 + 0.4 * cuv.y) + 0.08 * (1.0 - uDepth));
+    vec3 bg = depthBg(uDepth) * (0.78 + 0.32 * cuv.y);
+    // the zone's own colour, for accents
+    vec3 accent = cMint;
+    float zs = uZone.x + uZone.y + uZone.z + uZone.w;
+    if (zs > 0.05) accent = mix(cMint, (cAqua * uZone.x + cBlue * uZone.y + cCoral * uZone.z + cViolet * uZone.w) / zs, min(1.0, zs));
     vec3 col = bg;
     float lamp = uLamp.z * exp(-pow(length(vec2((cuv.x - uLamp.x) * aspect, cuv.y - uLamp.y)) / 0.26, 2.0));
-    col += cMint * lamp * 0.035;
+    col += accent * lamp * 0.05;
 
+    // under text and project scenes the ray turns into a soft, out-of-focus shape
+    float behind = clamp((1.0 - calm) / 0.9, 0.0, 1.0);
+    if (behind > 0.01) {
+      float br = 0.0, bg2 = 0.0;
+      for (int i = 0; i < 12; i++) {
+        float an = float(i) * 0.5236 + 0.26 * float(i / 6);
+        float rr = i < 6 ? 1.6 : 3.4;
+        vec4 sm = texture2D(uData, px / uRes + vec2(cos(an), sin(an)) * tx * rr);
+        br += sm.r; bg2 += sm.g;
+      }
+      vec4 sm0 = texture2D(uData, px / uRes);
+      br = (br + 3.0 * sm0.r) / 15.0; bg2 = (bg2 + 3.0 * sm0.g) / 15.0;
+      col += mix(cBone * 0.55, mix(cMint, accent, 0.4), clamp(bg2 * 2.0, 0.0, 1.0)) * smoothstep(0.0, 0.6, br) * 0.2 * behind * uRayLight;
+    }
     float cover = step(0.4, d.b);
     // outline: a covered cell with open water beside it gets mint edge-light
     float nb = step(0.4, texelFetch(uData, dc + ivec2(1, 0), 0).b) * step(0.4, texelFetch(uData, dc - ivec2(1, 0), 0).b)
@@ -381,24 +410,25 @@ const QUAD_FRAG = /* glsl */ `
       float g = glyph(idx, local);
       vec3 edgeC = mix(cMint, cEmber, uWarm);
       vec3 ink = mix(cBone * (0.6 + 0.5 * b), edgeC, mint);
-      col += ink * g * (0.75 + 0.5 * b + mint * 0.6) * (0.16 + 0.84 * calm);
+      col += ink * g * (0.75 + 0.5 * b + mint * 0.6) * (1.0 - behind);
     } else {
       float wb = clamp(water, 0.0, 1.0);
       float wi = floor(wb * ${SETS.water.length}.0);
       if (wi >= 1.0) {
         float g = glyph(${OFF.water.toFixed(1)} + min(wi, ${SETS.water.length - 1}.0), local);
-        vec3 ink = mix(cTeal * 2.2, cBone * 0.8, smoothstep(0.45, 1.0, wb));
+        vec3 ink = mix(mix(cTeal * 2.2, cAqua * 0.55, 0.6), cBone * 0.85, smoothstep(0.45, 1.0, wb));
         col += ink * g * (0.3 + 0.6 * wb) * mix(1.0, calm, 0.7);
       }
-      if (snow > 0.0) col += cBone * glyph(${OFF.water.toFixed(1)} + 1.0, local) * snow * (0.5 + 1.2 * lamp) * calm;
+      if (snow > 0.0) col += mix(cBone, accent, 0.35) * glyph(${OFF.water.toFixed(1)} + 1.0, local) * snow * (0.5 + 1.2 * lamp) * calm;
       // the lantern: water near the cursor lights up in drifting specks
       if (lamp > 0.03 && pm < 0.02) {
         float sp = noise(cell * 0.35 + vec2(uTime * 0.6, -uTime * 0.4));
         float l = lamp * smoothstep(0.35, 0.85, sp);
-        if (l > 0.06) col += mix(cTeal * 3.0, cMint, l) * glyph(${OFF.water.toFixed(1)} + clamp(floor(l * 8.0) + 1.0, 1.0, 7.0), local) * (0.35 + 0.9 * l) * (0.35 + 0.65 * calm);
+        if (l > 0.06) col += mix(accent * 0.45, accent, l) * glyph(${OFF.water.toFixed(1)} + clamp(floor(l * 8.0) + 1.0, 1.0, 7.0), local) * (0.35 + 0.9 * l) * (0.35 + 0.65 * calm);
       }
       vec4 fsh = texelFetch(uFish, ivec2(cell), 0);
-      if (fsh.b > 0.5) col += mix(cTeal * 4.0, cMint, fsh.r) * glyph(floor(fsh.g * 255.0 + 0.5), local) * (0.7 + 1.1 * fsh.r) * (0.3 + 0.7 * calm);
+      vec3 fc = fsh.b > 0.9 ? cAqua : (fsh.b > 0.7 ? mix(cCoral, cGold, 0.35) : cBone);
+      if (fsh.b > 0.5) col += mix(fc * 0.45, fc, fsh.r) * glyph(floor(fsh.g * 255.0 + 0.5), local) * (0.7 + 1.1 * fsh.r) * (0.3 + 0.7 * calm);
       else if (pm > 0.02) col += pCol * glyph(pIdx, local) * (0.7 + 1.0 * pm);
       else if (sc > 0.02) col += sCol * glyph(sIdx, local) * (0.4 + 0.8 * sc) * calm;
     }
@@ -698,10 +728,8 @@ export class Deep {
     // there by the glyph pass) instead of leaving, so it stays with you as you scroll.
     const span = (this.baseScale * 2.7) / ((this.screenToWorld(this.W, 0).x - this.screenToWorld(0, 0).x) / this.W);
     const bar = 64, up = span * 0.24, down = span * 0.66;
-    let free = this.freeRect();
-    const room = Math.min(free.right - free.left, (free.bottom - free.top) * 1.6);
-    const roomy = room > span * 1.1;
-    if (!roomy) free = { left: 0, top: bar, right: this.W, bottom: this.H };
+    // it swims behind the words too (soft and out of focus there), so it uses the whole screen
+    const free = { left: 0, top: bar, right: this.W, bottom: this.H };
     const cx = (free.left + free.right) / 2, cy = (free.top + free.bottom) / 2;
     const rx = Math.max(0, (free.right - free.left) / 2 - span * 0.45), ry = Math.max(0, (free.bottom - free.top) / 2 - span * 0.42);
     let sx = cx + Math.sin(t * 0.13) * rx * (0.75 + 0.25 * Math.sin(t * 0.05)), sy = cy + Math.sin(t * 0.19 + 1.2) * ry;
@@ -710,8 +738,8 @@ export class Deep {
     // drift toward a tap, or follow the cursor on desktop
     let pull = 0;
     if (this.attract && t < this.attract.until) { goal.x = this.attract.x; goal.z = this.attract.z; pull = 1; }
-    else if (this.pointer && !this.keepout().some((r) => this.pointer.x > r.left && this.pointer.x < r.right && this.pointer.y > r.top && this.pointer.y < r.bottom)) {
-      // follow the cursor, except while it's over text or a project scene
+    else if (this.pointer) {
+      // follow the cursor (behind text too)
       const pw = this.screenToWorld(this.pointer.x, this.pointer.y);
       goal.x = pw.x; goal.z = pw.z; pull = 0.5;
     }
@@ -727,9 +755,9 @@ export class Deep {
     // steer: a gentle seek with a cruising speed; mantas glide, so it's slow
     const to = goal.clone().sub(this.pos); to.y = 0;
     const dist = to.length();
-    const cruise = (pull ? 2.1 : 0.6 + 0.5 * (this.scrollKick || 0)) * this.baseScale;
-    const k = pull ? 2.6 : 1.1;
-    const desired = to.normalize().multiplyScalar(Math.min(cruise, dist * 0.9));
+    const cruise = (pull ? 1.7 : 0.6 + 0.5 * (this.scrollKick || 0)) * this.baseScale;
+    const k = pull ? 1.6 : 1.1;
+    const desired = to.normalize().multiplyScalar(Math.min(cruise, Math.max(0, dist - (pull ? 0.25 * this.baseScale : 0)) * 0.9));
     this.vel.x = damp(this.vel.x, desired.x, k, dt);
     this.vel.z = damp(this.vel.z, desired.z, k, dt);
     this.pos.addScaledVector(this.vel, dt);
@@ -739,10 +767,16 @@ export class Deep {
     // slides past), easing a little into sideways drift. Turns fully toward a tap.
     const sp = Math.hypot(this.vel.x, this.vel.z);
     let want = Math.PI + THREE.MathUtils.clamp(this.vel.x / Math.max(1e-3, cruise) * 0.55, -0.55, 0.55);
-    if (pull && sp > 0.05 * this.baseScale) want = Math.atan2(this.vel.x, this.vel.z);
+    if (pull) {
+      // ease into facing where it's going; near the cursor it settles back nose-up
+      // (no snapping when it slows down)
+      const w = THREE.MathUtils.smoothstep(sp / Math.max(1e-3, cruise), 0.12, 0.6);
+      const to = Math.atan2(Math.sin(Math.atan2(this.vel.x, this.vel.z) - want), Math.cos(Math.atan2(this.vel.x, this.vel.z) - want));
+      want += to * w;
+    }
     let diff = want - this.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    const turn = diff * Math.min(1, dt * 1.2);
+    const turn = THREE.MathUtils.clamp(diff * Math.min(1, dt * 1.4), -1.6 * dt, 1.6 * dt);
     this.heading += turn;
     const rate = dt > 1e-4 ? -turn / dt : 0;
     this.bank = damp(this.bank, THREE.MathUtils.clamp(rate * 0.3, -0.28, 0.28), 1.6, dt);
@@ -845,24 +879,25 @@ export class Deep {
   _fishDraw() {
     const { cols, rows } = this.fishGrid, img = this.fishImg, a = img.data;
     a.fill(0);
-    const put = (x, y, glyph, b) => {
+    const put = (x, y, glyph, b, kind = 255) => {
       x = Math.round(x); y = Math.round(y);
       if (x < 0 || y < 0 || x >= cols || y >= rows) return;
       const i = (y * cols + x) * 4;
       if (a[i + 2] && a[i] >= b) return;
-      a[i] = b; a[i + 1] = glyph; a[i + 2] = 255; a[i + 3] = 255;
+      a[i] = b; a[i + 1] = glyph; a[i + 2] = kind; a[i + 3] = 255;
     };
     const L = OFF.fish, R = OFF.fish + 1;
     for (const f of this.fish) {
       const right = f.vx >= 0, b = Math.round(255 * Math.min(1, 0.5 + 0.5 * f.fright));
       // ><> swimming right, <>< swimming left
       const s = right ? 1 : -1;
-      put(f.x - 2 * s, f.y, right ? R : L, b * 0.6);
-      put(f.x - s, f.y, right ? L : R, b * 0.85);
-      put(f.x, f.y, right ? R : L, b);
+      const kind = f.s === 0 ? 255 : 210;
+      put(f.x - 2 * s, f.y, right ? R : L, b * 0.6, kind);
+      put(f.x - s, f.y, right ? L : R, b * 0.85, kind);
+      put(f.x, f.y, right ? R : L, b, kind);
     }
     const O = OFF.fish + 2, DEG = OFF.fish + 3, DOT = OFF.fish + 4;
-    for (const b of this.bubbles || []) put(b.x, b.y, b.big ? O : b.life > 0.5 ? DEG : DOT, Math.round(255 * Math.min(1, b.life * 1.2)));
+    for (const b of this.bubbles || []) put(b.x, b.y, b.big ? O : b.life > 0.5 ? DEG : DOT, Math.round(255 * Math.min(1, b.life * 1.2)), 150);
     this.fishCtx.putImageData(img, 0, 0);
     this.fishTex.needsUpdate = true;
   }
