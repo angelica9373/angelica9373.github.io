@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Angelica Mora · Business Analyst, Operations Analytics</title>
+  <meta name="description" content="Angelica Mora, Business Analyst in Operations Analytics. I find the problem, then build the fix.">
+  <meta name="theme-color" content="#04090C">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="v4.css">
+</head>
+<body>
+  <!-- The scene: glowing characters only. Hidden from screen readers. -->
+  <canvas id="deep" class="deep" aria-hidden="true"></canvas>
+
+  <header class="bar">
+    <div class="skip">
+      <button class="skip__btn" type="button" aria-expanded="false" aria-controls="skipMenu">Skip to</button>
+      <nav class="skip__menu" id="skipMenu" hidden aria-label="Sections">
+        <ol>
+          <li><a href="#top"><span>0 m</span>Surface</a></li>
+          <li class="is-soon"><span>40 m</span>About</li>
+          <li class="is-soon"><span>120 m</span>Experience</li>
+          <li class="is-soon"><span>260 m</span>Projects</li>
+          <li class="is-soon"><span>480 m</span>Tools</li>
+          <li class="is-soon"><span>1000 m</span>Contact</li>
+        </ol>
+        <p class="skip__note">Prototype: only the first screen is built so far.</p>
+      </nav>
+    </div>
+    <a class="bar__resume" href="../../assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
+  </header>
+
+  <div class="depth" aria-hidden="true"><i class="depth__tick"></i><span class="depth__m"><b id="depthNow">0</b> m</span></div>
+
+  <main>
+    <section class="hero" id="top" aria-labelledby="name">
+      <div class="hero__text" data-keepout>
+        <h1 class="hero__name" id="name" aria-label="Angelica Mora"><span data-resolve>Angelica</span> <span data-resolve>Mora</span></h1>
+        <p class="hero__role">Business Analyst, Operations Analytics</p>
+        <p class="hero__line">I find the problem, then build the fix.</p>
+        <div class="hero__actions">
+          <a class="btn" href="../../assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
+          <a class="btn btn--quiet" href="#open-water">Dive in <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Test stretch: open water down to 40 m, so the ray's depth light can be tried -->
+    <section class="open" id="open-water" aria-label="Open water">
+      <p class="open__note">40 m · About is the next build</p>
+    </section>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

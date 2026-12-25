@@ -1,0 +1,100 @@
+/* ============================================================
+   v4: a living signal in deep water.
+   The scene is characters on a canvas; everything readable is
+   plain HTML type on top. Change the tokens to re-theme.
+   ============================================================ */
+:root {
+  --abyss: #04090C;
+  --teal: #0B2A30;
+  --bone: #E8EFEA;
+  --bone-dim: rgba(232, 239, 234, .66);
+  --mint: #8CF5C4;
+  --ember: #FF9A4D;
+  --rule: rgba(232, 239, 234, .14);
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --pad: clamp(20px, 5vw, 64px);
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html { background: var(--abyss); color: var(--bone); -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 400 1rem/1.55 var(--sans); background: var(--abyss); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+
+/* the scene */
+.deep { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+.no-3d .deep { display: none; }
+.no-3d body, body.no-3d { background: radial-gradient(120% 70% at 70% 10%, var(--teal), var(--abyss) 60%); }
+
+/* top bar: Skip to + Resume, always reachable */
+.bar {
+  position: fixed; z-index: 20; top: 0; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: max(10px, env(safe-area-inset-top)) var(--pad) 18px;
+  background: linear-gradient(var(--abyss) 35%, rgba(4, 9, 12, 0));
+}
+.skip { position: relative; }
+.skip__btn, .bar__resume {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px;
+  font: 500 .8125rem var(--mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none;
+  color: var(--bone); background: rgba(4, 9, 12, .55); border: 1px solid var(--rule); border-radius: 999px; cursor: pointer;
+}
+.skip__btn::after { content: "+"; margin-left: 10px; color: var(--mint); transition: transform .3s var(--ease); }
+.skip__btn[aria-expanded="true"]::after { transform: rotate(45deg); }
+.bar__resume { background: var(--bone); color: var(--abyss); border-color: var(--bone); }
+.skip__menu {
+  position: absolute; top: calc(100% + 8px); left: 0; width: min(280px, calc(100vw - 2 * var(--pad)));
+  padding: 8px 0; background: rgba(4, 9, 12, .94); border: 1px solid var(--rule); border-radius: 14px;
+}
+.skip__menu ol { list-style: none; margin: 0; padding: 0; }
+.skip__menu li > a, .skip__menu li.is-soon {
+  display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 16px; text-decoration: none; font-size: 1rem;
+}
+.skip__menu li > a:hover { color: var(--mint); }
+.skip__menu span { font: 400 .75rem var(--mono); color: var(--bone-dim); width: 52px; }
+.skip__menu li.is-soon { color: rgba(232, 239, 234, .32); }
+.skip__note { margin: 6px 16px 8px; padding-top: 10px; border-top: 1px solid var(--rule); font: 400 .75rem/1.4 var(--mono); color: var(--bone-dim); }
+
+/* slim depth marker */
+.depth { position: fixed; z-index: 10; right: calc(var(--pad) * .5); top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.depth__tick { width: 1px; height: 64px; background: linear-gradient(var(--rule), var(--mint), var(--rule)); }
+.depth__m { font: 400 .75rem var(--mono); color: var(--bone-dim); writing-mode: vertical-rl; letter-spacing: .08em; }
+.depth__m b { font-weight: 500; color: var(--bone); }
+
+/* first screen: five things, visible at 360 × 640 */
+main { position: relative; z-index: 5; }
+.hero { min-height: 100svh; display: flex; align-items: flex-end; padding: 0 var(--pad) max(28px, env(safe-area-inset-bottom)); }
+.hero__text { max-width: 40rem; padding-right: 28px; }
+.hero__name {
+  margin: 0; font: 600 clamp(2.75rem, 12.5vw, 7.5rem)/.9 var(--sans); letter-spacing: -.045em;
+}
+.hero__name span { display: inline-block; }
+.hero__role { margin: 18px 0 0; font: 400 .8125rem/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mint); }
+.hero__line { margin: 10px 0 0; font: 400 clamp(1.125rem, 4.6vw, 1.5rem)/1.35 var(--sans); color: var(--bone); max-width: 24ch; }
+.hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 22px; }
+.btn {
+  min-height: 48px; display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; border-radius: 999px;
+  font: 500 1rem var(--sans); text-decoration: none; background: var(--bone); color: var(--abyss);
+  transition: background .25s var(--ease), color .25s var(--ease);
+}
+.btn:hover { background: var(--mint); }
+.btn--quiet { background: transparent; color: var(--bone-dim); padding: 0 4px; }
+.btn--quiet:hover { background: transparent; color: var(--mint); }
+
+/* body text fades in; the name resolves from characters once (see main.js) */
+.hero__role, .hero__line, .hero__actions { animation: fadeIn 1.2s var(--ease) both; }
+.hero__line { animation-delay: .15s; } .hero__actions { animation-delay: .3s; }
+@keyframes fadeIn { from { opacity: 0; } }
+
+/* test stretch of open water */
+.open { min-height: 160svh; display: flex; align-items: flex-end; padding: 0 var(--pad) 40px; }
+.open__note { margin: 0; font: 400 .75rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--bone-dim); }
+
+@media (min-width: 900px) {
+  .hero { align-items: center; padding-top: 80px; }
+  .hero__text { margin-top: 18vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero__role, .hero__line, .hero__actions { animation-duration: .01s; }
+}
