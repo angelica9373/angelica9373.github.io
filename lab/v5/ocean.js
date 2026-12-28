@@ -196,6 +196,7 @@ export function createOcean(canvas, { light, reduced, answers }) {
         vec2 w = vec2(vUv.x * uAsp, vUv.y); float a = texture2D(uNoise, w * .55 + vec2(0., -uT * .35)).r, b = texture2D(uNoise, w * .9 + vec2(uT * .05, -uT * .6)).b, k = texture2D(uNoise, w * 2.1 - vec2(0., uT * .9)).b;
         float m = smoothstep(1.08 - uWipe * 1.4, 1.36 - uWipe * 1.4, a * .75 + (1. - b) * .25 + .15 * (.5 - abs(vUv.y - .5))); c = mix(c, mix(vec3(.02, .26, .36), vec3(.55, .86, .88), clamp(a * 1.5 - .45 + (1. - k) * .30 - b * .35, 0., 1.)), m); }
       c = film(c * mix(1.2, uOcc > .5 ? .88 : 1., uDry)); float l = dot(c, vec3(.2, .7, .1)); c = mix(vec3(l), c, mix(1.16, 1.26, uDry * uOcc));
+      c = mix(c, c * c * (3. - 2. * c), .26);
       vec2 v = vUv - .5; c *= 1. - dot(v, v) * .55;
       c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c));
       c += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)) + uT)) - .5) / 160.;
@@ -364,11 +365,11 @@ export function createOcean(canvas, { light, reduced, answers }) {
       const near = cursor.on > 0.2 && Math.abs(cursor.x - b.sx) * camera.aspect < hy * 0.9 && Math.abs(cursor.y - b.sy) < hy * 1.08; if (near) hover = i;
       b.u.uStep.value += Math.abs(v) * dt * 7 + dt * 0.3; b.u.uWalk.value += (busy - b.u.uWalk.value) * ease(6); b.wave += ((near || picked === i ? 1 : 0) - b.wave) * ease(8); b.u.uWave.value = b.wave; b.u.uGlow.value = b.wave;
     });
-    // ---------- the red crab's own journey: meets the fish on the reef, grabs the line, rides the ball, escapes ----------
+    // ---------- the red crab's own journey: meets the fish on the reef, hides while the lure is out, rides the ball, escapes ----------
     { const m = pal.mesh, ps = tall ? 0.55 : 0.62; let walk = 0, wave = 0.5 + 0.5 * Math.sin(time * 0.8); m.visible = false; m.rotation.set(0, 0, 0);
-      if (place === WATERISH && c > 2.25 && c < CATCH + 0.5) {
-        const z = tall ? -10.5 : -5, d = shot.dist - z, wide = half(d) * camera.aspect, x = look.x + lerp(1.5, tall ? 0.25 : 0.42, smooth(2.35, 2.95, c)) * wide * 1.0, up2 = smooth(3.4, 3.9, c), y = height(x - off, z); palAt.set(x, y, z); if (tall) palAt.copy(pos).add(tmp2.set(0.1 + (1 - smooth(2.35, 2.95, c)) * 7, 0.62, 0.32));   // on phones the words cover the sand, so it rides on the fish's back
-        if (up2 > 0) palAt.lerp(tmp.copy(lure.position).add(tmp2.set(0, 0.62, 0.05)), up2); m.position.copy(palAt); m.visible = true; walk = tall ? 0.2 : 1 - up2; wave = lerp(wave, 0.3, up2);
+      if (place === WATERISH && c > 2.25 && c < CATCH - 0.3) {
+        const z = tall ? -10.5 : -5, d = shot.dist - z, wide = half(d) * camera.aspect, x = look.x + lerp(1.5, tall ? 0.25 : 0.42, smooth(2.35, 2.95, c)) * wide * 1.0, up2 = 0, y = height(x - off, z); palAt.set(x, y, z); if (tall) palAt.copy(pos).add(tmp2.set(0.1 + (1 - smooth(2.35, 2.95, c)) * 7, 0.62, 0.32));   // on phones the words cover the sand, so it rides on the fish's back
+        m.position.copy(palAt); m.visible = true; walk = tall ? 0.2 : 1 - up2; wave = lerp(wave, 0.3, up2);
         m.rotation.set(0, az * 0.8 + 0.25 * walk, up2 * Math.sin(time * 1.6) * 0.16 + (1 - up2) * (height(x + 0.4 - off, z) - height(x - 0.4 - off, z)) * 0.8); if (up2 < 0.5 && !tall) blobs.set([x, z, 1.05 * ps, 0.75 * (1 - up2 * 2)], 0);
       } else if (place === STORE) {
         const jump2 = smooth(COUNTER - 0.6, COUNTER - 0.02, c), out = smooth(COUNTER + 0.03, COUNTER + 0.45, c), ride = Math.sin(time * 1.9) * 0.03; tmp.copy(burst ? ball : pos).add(tmp2.set(0.1, 1.93 + ride - Math.abs(ballV.y) * 0.03, 0.15));

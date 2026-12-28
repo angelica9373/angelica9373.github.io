@@ -38,7 +38,7 @@ const FRAG = /* glsl */`
   vec3 bump(vec3 n, vec3 g) { return normalize(n - (g - n * dot(g, n))); }
   void main() {
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-    vec3 alb = vTint; float ao = 1., thin = 0., wet = .12;
+    vec3 alb = vTint; float alpha = 1., ao = 1., thin = 0., wet = .12;
     vec4 t = tri(vO * .16, n), f = tri(vO * .62, n); vec3 sa, sb, ta, tb; slopes(vO * .62, n, sa, sb); slopes(vO * .16, n, ta, tb);
     #if KIND == 0 // sand and rock
       float rock = smoothstep(.16, .5, vA + (t.r - .5) * .7) ;
@@ -48,11 +48,12 @@ const FRAG = /* glsl */`
       stone = mix(stone, vec3(.52, .13, .24), smoothstep(.50, .66, t.g) * .75);       // pink crust
       stone = mix(stone, vec3(.16, .33, .12), smoothstep(.52, .68, 1. - t.r) * .7);   // algae
       stone = mix(stone, vec3(.72, .42, .12), smoothstep(.60, .72, tri(vO * .11 + .3, n).g) * .7);
+      vec4 g1 = texture2D(uNoise, vO.xz * .55), g2 = texture2D(uNoise, vO.zx * .83 + .4); sand *= .90 + .20 * g1.a; sand = mix(sand, vec3(.30, .25, .20), smoothstep(.17, .10, g1.b) * smoothstep(.45, .6, g2.r) * .75); sand = mix(sand, vec3(.98, .90, .82), smoothstep(.15, .09, g2.b) * smoothstep(.5, .62, g1.g) * .8);   // pebbles and bits of shell
       alb = mix(sand, stone, rock);
       n = bump(n, mix(vec3(1.3, 0., 3.4) * cos(vO.z * 3.4 + vO.x * 1.3 + t.r * 11.) * .055 + sa * .12, sa * .9 + ta * .5 + sb * .25, rock)); ao = mix(1., .55 + .6 * f.r, rock);
     #elif KIND == 1 // loose rock
       alb = mix(vec3(.10, .12, .11), vec3(.36, .31, .26), f.r);
-      alb = mix(alb, vTint * .8, smoothstep(.46, .62, t.g)); alb = mix(alb, vec3(.14, .32, .12), smoothstep(.55, .7, 1. - t.r) * .7);
+      alb = mix(alb, mix(vTint, vec3(.42, .36, .30), .45) * .75, smoothstep(.50, .62, t.g) * .7); alb *= .7 + .6 * texture2D(uNoise, vO.xz * .9 + vO.y).a; alb = mix(alb, vec3(.14, .32, .12), smoothstep(.55, .7, 1. - t.r) * .7);
       n = bump(n, sa * .9 + ta * .4 + sb * .22); ao = (.55 + .6 * f.r) * mix(.45, 1., vA);
     #elif KIND == 2 // brain coral: winding grooves
       float g = abs(sin((f.r * 2.4 + t.g * 5.) * 9.)), gr = smoothstep(.08, .6, g);
@@ -63,7 +64,9 @@ const FRAG = /* glsl */`
     #elif KIND == 4 // tube sponge
       alb = vTint * (.6 + .7 * f.r); n = bump(n, sb * .35 + sa * .3); ao = mix(.3, 1., vA); if (!gl_FrontFacing) ao *= .28; thin = .2;
     #elif KIND == 5 // sea fan
-      float a = texture2D(uFan, vUv).r; if (a < .42) discard; alb = vTint * (.65 + .5 * vA); thin = .7; ao = mix(.5, 1., vA);
+      float a = texture2D(uFan, vUv).r; alpha = clamp((a - .42) / max(fwidth(a), .02) + .5, 0., 1.); if (alpha < .04) discard; alb = vTint * (.65 + .5 * vA); thin = .7; ao = mix(.5, 1., vA);
+    #elif KIND == 7 // kelp: leathery, golden where the sun comes through
+      alb = vTint * (.55 + .75 * f.r) * (.55 + .7 * vA); thin = .75; wet = .3; n = normalize(n + sa * .2);
     #elif KIND == 6 // soft coral and sea grass
       alb = mix(vTint * .35, vTint * 1.25, vA); thin = .8; ao = mix(.3, 1., vA);
     #endif
@@ -79,7 +82,7 @@ const FRAG = /* glsl */`
     #endif
     vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.44 + c * 2.1)) * d * 1.32;
     col += waterColor(vec3(0., .6, 0.), cameraPosition.y) * pow(1. - max(dot(n, v), 0.), 3.) * wet * ao;
-    gl_FragColor = vec4(inWater(col, vP), 1.);
+    gl_FragColor = vec4(inWater(col, vP), alpha);
   }`;
 
 const PROP_VERT = /* glsl */`
@@ -208,7 +211,7 @@ export function buildReef(light) {
   const objs = [], ground = [];
   const cast = document.createElement("canvas"), cw = (cast.width = light ? 1024 : 2048), ch = (cast.height = light ? 512 : 1024), pen = cast.getContext("2d"), uCast = { value: new T.CanvasTexture(cast) }; pen.fillStyle = "#000"; pen.fillRect(0, 0, cw, ch); pen.globalCompositeOperation = "lighten";
   uCast.value.wrapS = T.RepeatWrapping; uCast.value.flipY = false; uCast.value.minFilter = T.LinearFilter;
-  const material = (kind, sway = 0, extra = {}) => new T.ShaderMaterial({ vertexShader: kind ? PROP_VERT : GROUND_VERT, fragmentShader: FRAG, defines: { KIND: kind, PERIOD_: PERIOD.toFixed(1), Z0_: "(-62.)", Z1_: "26." }, side: kind ? T.DoubleSide : 0, uniforms: { ...shared, uSway: { value: sway }, uCast, ...extra } });
+  const material = (kind, sway = 0, extra = {}) => new T.ShaderMaterial({ vertexShader: kind ? PROP_VERT : GROUND_VERT, fragmentShader: FRAG, defines: { KIND: kind, PERIOD_: PERIOD.toFixed(1), Z0_: "(-62.)", Z1_: "26." }, side: kind ? T.DoubleSide : 0, alphaToCoverage: kind === 5, uniforms: { ...shared, uSway: { value: sway }, uCast, ...extra } });
 
   // ground: one tile, drawn three times in a row
   const nx = light ? 160 : 256, nz = light ? 72 : 112, z0 = -62, z1 = 26, p = [], a = [], idx = [], nrm = [];
@@ -251,6 +254,12 @@ export function buildReef(light) {
   plant(fan(), fans, 120, 0.9, [0.7, 1.9], [warm[2], cool[2], warm[1], cool[0]]);
   plant(grass(2, 34, 0.028, 0.34), soft, 210, 0.7, [0.5, 1.3], [moss[0], moss[2], warm[2], cool[2]]);
   plant(grass(7, 60, 0.014, 0.5), soft, 150, 0.2, [0.5, 1.2], [moss[0], moss[2]]);
+  // kelp: tall strands in loose groves, from the sand almost up to the surface
+  const kelp = new Shape(), kr = rng(77); kelp.tube(Array.from({ length: 25 }, (_, i) => [V(Math.sin(i * 0.5) * 0.10, i / 24, Math.cos(i * 0.4) * 0.10), 0.05 * (1.1 - i / 30), i / 24]), 5, true);
+  for (let k = 0; k < 40; k++) { const y0 = 0.05 + (k / 40) * 0.93, t = k * 2.2 + kr(), l = (1.5 + kr() * 0.9) * (y0 > 0.85 ? 0.75 : 1), w = 0.17 + kr() * 0.07, base = kelp.p.length / 3, c = Math.cos(t), d = Math.sin(t); for (let j = 0; j <= 6; j++) { const u = j / 6, ww = w * Math.sin(Math.min(1, 0.1 + u * 0.95) * 3.0) ** 0.8, out = l * u, rise = (0.45 * u - 0.75 * u * u) * 0.065 * l; for (const e of [-1, 1]) { kelp.p.push(c * out - d * ww * e + Math.sin(u * 9 + k) * 0.05, y0 + rise + Math.sin(u * 8 + k + e) * 0.0028, d * out + c * ww * e); kelp.a.push(y0 * (0.96 + u * 0.06)); } if (j) { const q0 = base + j * 2; kelp.i.push(q0 - 2, q0 - 1, q0, q0 - 1, q0 + 1, q0); } } }
+  { const count = light ? 44 : 84, mesh = new T.InstancedMesh(kelp.geometry(true), material(7, 1.7), count), col = new Float32Array(count * 3); mesh.frustumCulled = false; const groves = Array.from({ length: 7 }, (_, i) => [(i + r() * 0.6) * PERIOD / 7, -13 - r() * 17]);
+    for (let i = 0; i < count; i++) { const g0 = groves[i % 7], x = (g0[0] + (r() + r() - 1) * 7 + PERIOD) % PERIOD, z = Math.min(-9, g0[1] + (r() + r() - 1) * 7), y = height(x, z), h = (-1.2 - r() * 4 - y), w = 0.9 + r() * 0.5; rot.makeRotationY(r() * 6.28); m4.makeScale(w, h, w).premultiply(rot).setPosition(x, y - 0.2, z); mesh.setMatrixAt(i, m4); const v = 0.8 + r() * 0.5; col.set([0.40 * v, 0.40 * v, 0.07 * v], i * 3); }
+    mesh.instanceColor = new T.InstancedBufferAttribute(col, 3); objs.push(mesh); }
   uCast.value.needsUpdate = true;
   return { objs, ground };
 }
