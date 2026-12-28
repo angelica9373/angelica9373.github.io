@@ -57,11 +57,12 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
 
 ## v5: `v5/`
-The fish journey, video game look: a second take on the same resume site, to compare with v4. Thirteen pages: surface (sea otter), open ocean, reef (2), the catch, grocery store (5 projects), seafood counter, ocean floor (crab FAQ) and contact, which loops to the top.
+The fish journey, video game look: a second take on the same resume site, to compare with v4. Thirteen pages: surface (the fish leaps), open ocean, reef (2), kelp forest, reef market (5 projects and a tool stall), ocean floor (crab FAQ) and contact, where the fish takes the bait, rides the line up and slips away at the top.
 - `v5/index.html` + `v5/v5.css`: all the words and the page styling. Each `<section class="page">` is one page and one camera shot.
+- The story: one line per page in `data-tale` on each section. The red crab (`pal` in `ocean.js`) meets the fish on the reef and walks along the market with it. `ride()` in `main.js` and `ocean.js` is the trip up on the line.
 - `v5/main.js`: scrolling. A normal scroll glides to the next page, a slow one moves freely (`push > 55` is the line between them, `LONG` is how long the big trips take). Also the crab stories.
 - `v5/ocean.js`: the journey. `SHOTS` at the top holds one camera shot per page (depth, distance, angle, where the fish rests). Also how the fish swims, the lure, small fish, bubbles, foam between places and lens effects. Lowers its resolution by itself on slow devices.
-- `v5/surface.js`: golden sky, sea and the otter. `v5/crab.js`: the three crabs. `v5/fish.js`: the mahi-mahi. `v5/reef.js`: sand, rock and corals.
-- `v5/store.js`: shelves, made-up products, cart, seafood counter. Product colours are in `PAL`, sign colours in `COLORS`.
-- `v5/sculpt.js`: turns blended blobs into smooth meshes (used for the otter and crabs). `v5/kit.js`: water, sky and store light, generated textures.
+- `v5/surface.js`: golden sky, sea and the fish's wake. `v5/crab.js`: the three crabs; the short text on their cards is in `CARDS`, the full answers are the `.story` cards in `index.html`. `v5/fish.js`: the mahi-mahi. `v5/reef.js`: sand, rock and corals.
+- `v5/market.js`: the reef market. `STALLS` holds each stall's sign, awning colours and goods; `FILL` has one function per kind of stall. The street replaces a stretch of the reef while you are there (`market()` in `kit.js`), and its lantern light is `lamps()` in `kit.js`. `cull` in `reef.js` skips corals that are out of view.
+- `v5/sculpt.js`: turns blended blobs into smooth meshes (used for the crabs). `v5/kit.js`: water, sky and lantern light, generated textures.
 - `v5/vendor/three.js`: trimmed build of three r188. No image or model files; everything is generated in code.

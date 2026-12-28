@@ -95,7 +95,7 @@ export const smallGeometry = () => buildFish({
 
 const VERT = /* glsl */`
   attribute float aPart;
-  uniform float uPhase, uAmp, uTurn, uLen, uT, uFlip;
+  uniform float uPhase, uAmp, uTurn, uLen, uT;
   #ifdef SCHOOL
     attribute vec3 aSwim;   // phase, colour, turn
     varying float vTint;
@@ -121,7 +121,7 @@ const VERT = /* glsl */`
       m = m * instanceMatrix;
     #endif
     vec4 wp = m * vec4(p, 1.); vP = wp.xyz; vN = normalize(mat3(m) * n);
-    gl_Position = projectionMatrix * viewMatrix * vec4(wp.x, wp.y * uFlip, wp.zw);
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
 
 const LIGHT = /* glsl */`
@@ -131,6 +131,8 @@ const LIGHT = /* glsl */`
     float dl = dot(n, uSun), sun = max(dl, 0.) * (1. - thin * .5) * .95 + thin * (.3 + .55 * max(-dl, 0.)) , c = caustics(vP, 1.2), d = down(vP);
     vec3 amb = mix(vec3(.10, .16, .17), vec3(.34, .52, .56), smoothstep(-.8, 1., n.y));
     vec3 col = alb * (amb * .85 + vec3(1., .95, .80) * sun * (.48 + c * 1.7)) * d;
+    if (uAir > .5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(1.2, .62, .25) * pow(1. - max(dot(n, v), 0.), 2.) * .8);   // sunset: light from your side and a warm edge
+    col += alb * lamps(vP, n, thin) + lampShine(vP, reflect(-v, n), gloss) * spec * .5;
     float fr = pow(1. - max(dot(n, v), 0.), 4.);
     col += surround(reflect(-v, n)) * (fr * .75 + .05) * spec;
     col += vec3(1., .97, .86) * pow(max(dot(n, h), 0.), gloss) * spec * (.6 + c) * (thin > 0. ? .25 : 1.) * d;
@@ -143,9 +145,9 @@ const HERO = /* glsl */`
   varying vec3 vP, vN, vL; varying vec2 vUv; varying float vPart;
   ${LIGHT}
   void main() {
-    vec3 n = normalize(vN); if (gl_FrontFacing == (uFlip < 0.)) n = -n;
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     vec3 v = normalize(cameraPosition - vP), alb, col;
-    float grain = texture2D(uNoise, vL.xy * .9).r, side = sign(vL.z);
+    float alpha = 1., grain = texture2D(uNoise, vL.xy * .9).r, side = sign(vL.z);
     if (vPart < .5) {
       float s = vUv.x, y = vUv.y;
       // back: electric blue green, flanks: gold, belly: pale
@@ -165,19 +167,22 @@ const HERO = /* glsl */`
       float big = smoothstep(.27, .13, cell.b), sm = smoothstep(.25, .12, texture2D(uNoise, vL.yx * .95 + .4).b) * smoothstep(.47, .56, cell.g);
       float dots = max(big * smoothstep(.40, .52, cell.r), sm * .8) * smoothstep(.10, .24, s);
       alb = mix(alb, vec3(.0, .20, .72), dots * smoothstep(-1., -.6, y) * .85);
-      // fine scales: tiny overlapping rows that tilt the light
-      vec2 g = vec2(vL.x * 25., vL.y * 34.); g.x += .5 * mod(floor(g.y), 2.);
-      vec2 f = fract(g) - .5; float show = smoothstep(.75, .2, max(fwidth(g.y), fwidth(vL.x * 25.))) * smoothstep(.12, .26, s);
-      float edge = smoothstep(.22, .52, length(f * vec2(1., .9) + vec2(.12, 0.)));
-      alb *= 1. - edge * .24 * show;
-      n = normalize(n + (vec3(f.x, f.y, 0.) * .30) * show + (grain - .5) * .05);
+      // real scales: small rounded plates, each overlapping the next one toward the tail
+      vec2 q = vec2(vL.y * 25., -vL.x * 21.), id = vec2(0.), f = id; float e = .5;
+      for (int i = 1; i >= 0; i--) { float row = floor(q.y * 2.) + float(i); vec2 k = vec2(floor(q.x + .5 * mod(row, 2.)) + .5 - .5 * mod(row, 2.), row * .5); float d = length(q - k); if (d < .5) { e = d; id = vec2(k.x * 2., row); f = q - k; break; } }
+      float show = smoothstep(.62, .14, max(fwidth(q.x), fwidth(q.y))) * smoothstep(.13, .27, s) * smoothstep(1., .93, s), each = texture2D(uNoise, id * .173 + .07).a - .5;
+      alb *= 1. + (each * .34 - smoothstep(.34, .5, e) * .34) * show;
+      n = normalize(n + vec3(-f.y * .55 + each * .16, f.x * .42, 0.) * show * .62 + (grain - .5) * .05);
+      float lateral = abs(y - .20 + .16 * smoothstep(.45, .18, s)); alb *= 1. - .22 * smoothstep(.030, .010, lateral) * smoothstep(.2, .3, s);
       // gill cover and mouth
-      float gill = abs(length((vL.xy - vec2(-1.67, -.06)) * vec2(1., .82)) - .34), gl = smoothstep(.016, .003, gill) * step(-1.67, vL.x) * smoothstep(.36, .22, abs(vL.y + .06));
-      float my = -.165 - (vL.x + 2.1) * .20, mouth = smoothstep(.011, .003, abs(vL.y - my)) * smoothstep(-1.86, -1.90, vL.x);
-      alb *= 1. - .62 * gl - .85 * mouth;
-      alb *= 1. - .35 * smoothstep(.075, .0, gill) * step(length((vL.xy - vec2(-1.67, -.06)) * vec2(1., .82)), .34) * step(-1.6, vL.x);
+      // the gill cover is a soft plate that lifts off the body; the jaw and cheek have their own gentle folds
+      vec2 gp = (vL.xy - vec2(-1.70, -.05)) * vec2(1., .74); float gr = length(gp) + .012 * sin(vL.y * 11. + .6), open = smoothstep(.42, .25, abs(vL.y + .04)) * step(-1.66, vL.x), lip = smoothstep(.030, .0, abs(gr - .345)) * open;
+      alb *= 1. - .50 * smoothstep(.0, .055, gr - .335) * smoothstep(.085, .035, gr - .335) * open; n = normalize(n + vec3(gp.x, gp.y, 0.) * lip * 1.1); alb *= 1. + lip * .12;
+      float cheek = smoothstep(.028, .0, abs(length((vL.xy - vec2(-1.80, -.05)) * vec2(1., .8)) - .185)) * smoothstep(-.02, -.12, vL.y); alb *= 1. - cheek * .16;
+      float my = -.165 - (vL.x + 2.1) * .24 + .05 * smoothstep(-1.95, -1.86, vL.x) * -1., mouth = smoothstep(.013, .002, abs(vL.y - my)) * smoothstep(-1.85, -1.90, vL.x); alb *= 1. - .80 * mouth; n = normalize(n + vec3(0., 1., 0.) * smoothstep(.045, .010, my - vL.y) * step(vL.y, my) * smoothstep(-1.85, -1.92, vL.x) * .5);
       alb *= 1. - .45 * smoothstep(.135, .072, length(vL.xy - vec2(-1.772, -.005)));   // eye socket
-      col = shade(alb, n, 90., .95, 0.);
+      alb *= mix(.74, 1.08, smoothstep(-1., .1, n.y));
+      col = shade(alb, n, 120., .95, 0.);
       // pearly sheen that shifts with the angle
       float fr = 1. - max(dot(n, v), 0.);
       col += (0.5 + 0.5 * cos(6.283 * (fr * 1.1 + s * .7 + vec3(.0, .33, .60)))) * vec3(.10, .26, .32) * pow(fr, 1.6) * (.6 + caustics(vP, 2.));
@@ -195,13 +200,13 @@ const HERO = /* glsl */`
       else if (vPart < 3.5) { rays = u * 13.; a = vec3(.10, .45, .55); b = vec3(.12, .62, .90); }
       else { rays = u * 26.; a = vec3(.60, .62, .12); b = vec3(.15, .55, .70); }
       float r = abs(fract(rays) - .5) * 2., line = smoothstep(.45, .95, r);
-      if (t > .93 + .07 * r - .05 * texture2D(uNoise, vec2(rays * .13, .5)).a) discard;   // frayed edge
-      alb = mix(a, b, smoothstep(.0, .95, t)) * (.72 + .5 * line);
+      float rim = .95 + .035 * r - .05 * texture2D(uNoise, vec2(rays * .07, .5)).r; alpha = clamp((rim - t) / max(fwidth(t), .001) + .5, 0., 1.); if (alpha < .03) discard;   // soft, slightly worn edge
+      alb = mix(a, b, smoothstep(.0, .95, t)) * (.80 + .34 * line);
       if (vPart < 1.5) alb = mix(alb, vec3(.0, .05, .30), smoothstep(.26, .16, texture2D(uNoise, vL.xy * vec2(.5, .6)).b) * .6);
       n = normalize(n + vec3((fract(rays) - .5) * .5, 0., 0.));
-      col = shade(alb, n, 40., .55, 1.);
+      col = shade(alb, n, 40., .55, 1.); col += alb * alb * vec3(.9, 1.1, 1.) * pow(max(dot(-v, uSun), 0.) * .6 + .28, 1.5) * (1. - line * .55) * smoothstep(.1, .9, t) * down(vP) * .8;   // light glowing through the skin of the fin
     }
-    gl_FragColor = vec4(inWater(col, vP), 1.);
+    gl_FragColor = vec4(inWater(col, vP), alpha);
   }`;
 
 const SMALL = /* glsl */`
@@ -210,7 +215,7 @@ const SMALL = /* glsl */`
   varying vec3 vP, vN, vL; varying vec2 vUv; varying float vPart, vTint;
   ${LIGHT}
   void main() {
-    vec3 n = normalize(vN); if (gl_FrontFacing == (uFlip < 0.)) n = -n;
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     bool warm = vTint > .5; float t = fract(vTint * 2.), y = vPart < .5 ? vUv.y : 0.;
     vec3 back = warm ? mix(vec3(.95, .20, .06), vec3(.95, .12, .28), t) : mix(vec3(.01, .16, .55), vec3(.02, .34, .62), t);
     vec3 belly = warm ? vec3(1., .55, .20) : vec3(.62, .82, .86);
@@ -224,7 +229,7 @@ const SMALL = /* glsl */`
 
 export function fishMaterial(school) {
   return new T.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: school ? SMALL : HERO, side: T.DoubleSide, defines: school ? { SCHOOL: 1 } : {},
-    uniforms: { ...shared, uPhase: { value: 0 }, uAmp: { value: 1 }, uTurn: { value: 0 }, uLen: { value: school ? 0.72 : 4.2 } },
+    vertexShader: VERT, fragmentShader: school ? SMALL : HERO, side: T.DoubleSide, alphaToCoverage: !school, defines: school ? { SCHOOL: 1 } : {},
+    uniforms: { ...shared, ...(school ? {} : { uAir: { value: 0 } }), uPhase: { value: 0 }, uAmp: { value: 1 }, uTurn: { value: 0 }, uLen: { value: school ? 0.72 : 4.2 } },
   });
 }

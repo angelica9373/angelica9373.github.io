@@ -4,42 +4,42 @@
 // (a number, 0 = first page) and where the cursor is.
 // ============================================================
 import * as T from "./vendor/three.js";
-import { PERIOD, SUN, SKY_SUN, WATERISH, SKY, STORE, shared, WATER, causticTexture, noiseTexture, slopeTexture, clamp, lerp, smooth, rng } from "./kit.js";
+import { PERIOD, SUN, SKY_SUN, WATERISH, SKY, SAND, shared, WATER, causticTexture, noiseTexture, slopeTexture, clamp, lerp, smooth, rng } from "./kit.js";
 import { heroGeometry, smallGeometry, fishMaterial } from "./fish.js";
 import { buildReef, height, mound, Shape, V } from "./reef.js";
 import { buildSurface, swell } from "./surface.js";
-import { buildCrabs } from "./crab.js";
-import { buildStore, AISLE, COUNTER_X } from "./store.js";
+import { buildCrabs, CARD } from "./crab.js";
+import { buildMarket, GAP, PERCH } from "./market.js";
 
 // ---------- camera shots: one per page, blended by scroll ----------
 // y: how deep. dist / around / lift: camera distance, angle around the fish
 // (negative = in front, positive = behind) and height. at / tall: where the
 // fish rests on wide and tall screens (-1 to 1). T: changes for tall screens.
+const MKT = { y: -20.7, dist: 16.4, lift: 0.10 };      // the market on tall screens: the stalls sit above the words
 const SHOTS = [
-  { y: 0.5, dist: 5.4, around: 0.0, lift: 0.13, at: [0.42, -0.16], tall: [0.0, 0.22], blur: 0.75, T: { dist: 5.8 } },         // 0 surface, otter
+  { y: 0.5, dist: 9.4, around: 0.12, lift: 0.13, at: [0.42, -0.16], tall: [0.0, 0.18], blur: 0.75, T: { dist: 12 } },          // 0 surface
   { y: -8.0, dist: 8.8, around: -0.36, lift: -0.06, at: [0.38, 0.04], tall: [-0.05, 0.46], blur: 0.6 },                       // 1 open ocean, About
   { y: -17.0, dist: 8.8, around: 0.24, lift: 0.15, at: [0.38, 0.12], tall: [-0.10, 0.52], blur: 0.35 },                       // 2 reef, experience
   { y: -16.4, dist: 9.4, around: -0.40, lift: 0.20, at: [0.40, 0.10], tall: [-0.02, 0.52], blur: 0.35 },                      // 3 reef, earlier roles
-  { y: -8.5, dist: 10.2, around: 0.10, lift: -0.10, at: [0.48, 0.0], tall: [0.18, 0.44], blur: 0.7 },                          // 4 the catch
-  { y: 3.7, dist: 13.0, around: 0.30, lift: 0.10, at: [0.42, -0.24], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },       // 5 to 9 grocery store
-  { y: 3.7, dist: 12.2, around: -0.34, lift: 0.13, at: [0.44, -0.22], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 3.7, dist: 13.4, around: 0.20, lift: 0.20, at: [0.42, -0.20], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 3.7, dist: 12.4, around: -0.22, lift: 0.08, at: [0.44, -0.24], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 3.7, dist: 13.0, around: 0.34, lift: 0.14, at: [0.42, -0.22], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 4.3, dist: 9.8, around: -0.16, lift: 0.24, at: [0.42, -0.12], tall: [0.0, 0.34], blur: 0.6, T: { dist: 12 } },         // 10 seafood counter
+  { y: -8.5, dist: 10.6, around: 0.22, lift: 0.04, at: [0.40, 0.10], tall: [0.10, 0.48], blur: 0.35 },                        // 4 kelp forest, how I work
+  { y: -16.7, dist: 12.8, around: -0.42, lift: 0.05, at: [0.42, -0.06], tall: [0.0, 0.44], blur: 0.4, T: MKT },                       // 5 to 9 the reef market, one stall per project
+  { y: -16.9, dist: 12.0, around: 0.16, lift: 0.07, at: [0.44, -0.06], tall: [0.0, 0.46], blur: 0.4, T: MKT },
+  { y: -16.7, dist: 12.6, around: -0.55, lift: 0.04, at: [0.42, -0.06], tall: [0.0, 0.44], blur: 0.4, T: MKT },
+  { y: -16.7, dist: 12.8, around: -0.12, lift: 0.08, at: [0.46, 0.10], tall: [0.0, 0.50], blur: 0.4, T: MKT },
+  { y: -16.7, dist: 12.8, around: -0.36, lift: 0.07, at: [0.44, 0.10], tall: [0.0, 0.48], blur: 0.4, T: MKT },
+  { y: -16.9, dist: 12.6, around: 0.10, lift: 0.05, at: [0.44, 0.06], tall: [0.0, 0.44], blur: 0.4, T: MKT },                        // 10 the tool stall
   { y: -21.0, dist: 9.6, around: 0.0, lift: 0.17, at: [0.40, 0.46], tall: [-0.05, 0.70], blur: 0.3, T: { y: -24.0, lift: 0.42, dist: 10.5 } }, // 11 ocean floor, crabs
-  { y: -7.0, dist: 8.2, around: 0.42, lift: -0.30, at: [0.42, 0.10], tall: [0.0, 0.44], blur: 0.5 },                          // 12 home
+  { y: -7.0, dist: 9.6, around: 0.30, lift: -0.20, at: [0.46, 0.02], tall: [0.12, 0.46], blur: 0.5 },                         // 12 the lure
 ];
-const LAST = SHOTS.length - 1, CATCH = 4, SHOP = 5, COUNTER = 10, FLOOR = 11;
-// between the ocean and the store the camera leaves one place and enters the other
-const LEAVE = { [CATCH]: { y: -1.2, around: 0.25, lift: -0.3 }, [COUNTER]: { y: 6.5, dist: 7.5 } };
-const ENTER = { [SHOP]: { dist: 17, around: 0.95 }, [FLOOR]: { y: -10, lift: -0.1 } };
+const LAST = SHOTS.length - 1, KELP = 4, SHOP = 5, STALL = 10, FLOOR = 11;
+const FAR = 46;                     // how far the market waits outside its pages, out of sight
+const street = (c) => (c < SHOP ? (c - SHOP) * FAR : c < STALL ? (c - SHOP) * GAP : (STALL - SHOP) * GAP + (c - STALL) * FAR);
 
 const QUAD = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
-export function createOcean(canvas, { light, reduced }) {
+export function createOcean(canvas, { light, reduced, answers }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-  renderer.autoClear = false;
+  renderer.autoClear = false; renderer.setClearColor(0x000000, 0);
   shared.uCaus.value = causticTexture(); shared.uNoise.value = noiseTexture(); shared.uSlope.value = slopeTexture(shared.uNoise.value);
 
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(42, 1, 0.15, 700);
@@ -96,10 +96,12 @@ export function createOcean(canvas, { light, reduced }) {
         vec3 c = a * (.35 + .8 * max(dot(n, uSun), 0.) * (.6 + caustics(vP, 1.)) + surround(r) * 1.4 + s * 3.); if (vA < .5) c = a * .75; gl_FragColor = vec4(inWater(c, vP), 1.); }`,
     })); return m;
   })();
-  const crabs = buildCrabs(); crabs.forEach((c) => scene.add(c.mesh));
+  const crabs = buildCrabs(answers), pal = crabs.pop(); crabs.forEach((c) => scene.add(c.mesh)); scene.add(pal.mesh); // pal: the crab that comes along for the ride
+  const palAt = new T.Vector3();
   // a sandy clearing in the reef for the crabs
   let clearing = 0; { let best = 1e9; for (let o = 0; o < PERIOD; o += 2) { let v = 0; for (let x = -2; x <= 8; x += 2) for (let z = -1; z <= 4; z += 1.5) v += mound(x - o + PERIOD * 4, z); if (v < best) { best = v; clearing = o; } } }
-  let store = null; const openStore = () => { if (!store) { store = buildStore(light); store.uMirror.value = mirror.texture; resize(); renderer.compile(store.scene, camera); } return store; };
+  // ---------- the reef market ----------
+  const market = buildMarket(light, reef); market.objs.forEach((o) => scene.add(o));
 
   // ---------- small fish: three schools that keep formation and scatter from you ----------
   const SCHOOLS = [
@@ -139,6 +141,7 @@ export function createOcean(canvas, { light, reduced }) {
     fragmentShader: `precision highp float; ${WATER} varying vec3 vP; varying float vR; void main() {
       if (vR < .001) discard; vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard;
       float rim = smoothstep(.55, .98, r), hi = smoothstep(.24, .10, length(q - vec2(-.38, -.42))), lo = smoothstep(.30, .05, length(q - vec2(.36, .46))) * .5;
+      if (uAir > .5) { vec3 n = vec3(q.x, -q.y, sqrt(max(1. - r * r, 0.))); float k = pow(max(dot(n, normalize(vec3(-.4, .6, .6))), 0.), 24.), e = pow(r, 3.); gl_FragColor = vec4(inWater(mix(vec3(.30, .62, .70), vec3(.95, .92, .86), e * .7) + k * 2.2, vP), (.40 + .5 * e + k) * smoothstep(1., .85, r)); return; }
       vec3 c = mix(vec3(.30, .80, .88), vec3(.85, 1., 1.), rim) + hi * 1.6; float a = (rim * .62 + hi + lo * .5 + .07) * smoothstep(1., .93, r);
       gl_FragColor = vec4(inWater(c, vP), min(a, 1.)); }`,
   });
@@ -149,7 +152,7 @@ export function createOcean(canvas, { light, reduced }) {
   const cam2 = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), qs = new T.Scene(); quad.frustumCulled = false; qs.add(quad);
   const rt = (o = {}) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, ...o });
   const main = rt({ depthBuffer: true, samples: light ? 2 : 4 }); main.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
-  const far1 = rt(), far2 = rt(), glow1 = rt(), glow2 = rt(), shafts = rt(), mirror = rt({ depthBuffer: true });
+  const far1 = rt(), far2 = rt(), glow1 = rt(), glow2 = rt(), shafts = rt(), shade1 = rt(), shade2 = rt();
   const post = (frag, uniforms) => new T.ShaderMaterial({ vertexShader: QUAD, fragmentShader: `precision highp float; varying vec2 vUv; ${frag}`, uniforms, depthTest: false, depthWrite: false });
   const lens = { uFocus: { value: 8 }, uBlur: { value: 1 } }, tex = (t) => ({ value: t.texture });
   const DEPTH = `uniform sampler2D tD; uniform float uFocus, uBlur; float dist(vec2 u) { float z = texture2D(tD, u).r * 2. - 1.; return 2. * .15 * 700. / (700.15 - z * 699.85); }
@@ -157,6 +160,17 @@ export function createOcean(canvas, { light, reduced }) {
   const pFar = post(`uniform sampler2D tA; uniform vec2 uTx; ${DEPTH} void main() { vec4 s = vec4(0.); for (int i = 0; i < 4; i++) { vec2 u = vUv + uTx * (vec2(i & 1, i >> 1) * 2. - 1.); float w = coc(dist(u)) + .002; s += vec4(min(texture2D(tA, u).rgb, vec3(6.)) * w, w); } gl_FragColor = s * .25; }`, { tA: tex(main), tD: { value: main.depthTexture }, uTx: { value: new T.Vector2() }, ...lens });
   const pBlur = post(`uniform sampler2D tA; uniform vec2 uTx; void main() { vec4 s = texture2D(tA, vUv) * .204; s += (texture2D(tA, vUv + uTx * 1.4) + texture2D(tA, vUv - uTx * 1.4)) * .304; s += (texture2D(tA, vUv + uTx * 3.3) + texture2D(tA, vUv - uTx * 3.3)) * .094; gl_FragColor = s; }`, { tA: { value: null }, uTx: { value: new T.Vector2() } });
   const pGlow = post(`uniform sampler2D tA; void main() { vec3 c = min(texture2D(tA, vUv).rgb, vec3(4.)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.75, 1.7, l), 1.); }`, { tA: tex(main) });
+  // soft contact shadows: how boxed in each point is by what is around it
+  const pShade = post(`uniform vec2 uLens; uniform float uSeed; ${DEPTH} vec3 at(vec2 u) { float z = dist(u); return vec3((u * 2. - 1.) * uLens * z, z); }
+    void main() {
+      vec3 p = at(vUv); if (p.z > 60.) { gl_FragColor = vec4(1., p.z, 0., 1.); return; }
+      vec2 e = vec2(1.5) / vec2(textureSize(tD, 0)); vec3 a = at(vUv + vec2(e.x, 0.)) - p, b = p - at(vUv - vec2(e.x, 0.)), c = at(vUv + vec2(0., e.y)) - p, d = p - at(vUv - vec2(0., e.y));
+      vec3 n = normalize(cross(abs(c.z) < abs(d.z) ? c : d, abs(a.z) < abs(b.z) ? a : b)); if (dot(n, p) > 0.) n = -n;
+      float r = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283, s = 0.;
+      for (int i = 0; i < TAPS; i++) { float t = (float(i) + .6) / float(TAPS), g = r + float(i) * 2.4; vec2 o = vec2(cos(g), sin(g)) * t * 1.15 / (p.z * uLens) * .5; vec3 q = at(vUv + o) - p; float l = length(q); s += max(dot(n, q) / (l + .001) - .10, 0.) * smoothstep(1.9, .3, l); }
+      gl_FragColor = vec4(clamp(1. - s * 2.1 / float(TAPS), 0., 1.), p.z, 0., 1.);
+    }`.replaceAll("TAPS", light ? "8" : "14"), { ...lens, tD: { value: main.depthTexture }, uLens: { value: new T.Vector2() } });
+  const pSoft = post(`uniform sampler2D tA; uniform vec2 uTx; void main() { vec4 m = texture2D(tA, vUv); float s = 0., w = 0.; for (int i = 0; i < 16; i++) { vec2 q = texture2D(tA, vUv + uTx * (vec2(i & 3, i >> 2) - 1.5)).rg; float k = exp(-abs(q.g - m.g) * 3. / (.4 + m.g * .06)) + .001; s += q.r * k; w += k; } gl_FragColor = vec4(s / w, m.g, 0., 1.); }`, { tA: tex(shade1), uTx: { value: new T.Vector2() } });
   const pShaft = post(`${WATER} ${DEPTH} uniform mat4 uInv; uniform vec3 uEye; uniform float uSeed;
     void main() {
       vec4 p = uInv * vec4(vUv * 2. - 1., 1., 1.); vec3 d = normalize(p.xyz / p.w - uEye); vec4 f = uInv * vec4(0., 0., 1., 1.); float len = min(dist(vUv) / max(dot(d, normalize(f.xyz / f.w - uEye)), .2), 34.);
@@ -169,21 +183,23 @@ export function createOcean(canvas, { light, reduced }) {
       float ph = .75 + .8 * smoothstep(-.3, .6, d.y);
       gl_FragColor = vec4(vec3(.42, .86, .84) * s * ph * .075, 1.);
     }`, { ...shared, ...lens, tD: { value: main.depthTexture }, uInv: { value: new T.Matrix4() }, uEye: { value: camera.position }, uSeed: { value: 0 } });
-  const pOut = post(`uniform sampler2D tA, tF, tG, tS; uniform float uT, uAsp, uShaft, uWipe, uDry; uniform vec2 uCur; uniform sampler2D uNoise; ${DEPTH}
+  const pOut = post(`uniform sampler2D tA, tF, tG, tS, tO; uniform float uT, uAsp, uShaft, uWipe, uDry, uOcc; uniform vec2 uCur; uniform sampler2D uNoise; ${DEPTH}
     vec3 film(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
     void main() {
       vec3 c = texture2D(tA, vUv).rgb; vec4 f = texture2D(tF, vUv); c = mix(c, f.rgb / max(f.a, 1e-4), smoothstep(.02, .75, coc(dist(vUv))));
+      vec2 oc = texture2D(tO, vUv).rg; c *= mix(1., mix(oc.r, 1., clamp(dot(c, vec3(.33)) * .35, 0., .7)), uOcc * exp(-oc.g * .028));
       c += texture2D(tS, vUv).rgb * uShaft + texture2D(tG, vUv).rgb * .55;
       vec2 q = (vUv - uCur) * vec2(uAsp, 1.); c *= 1. + .22 * exp(-dot(q, q) * 26.) * (1. - uDry * .6);        // the water brightens around your cursor
       if (uWipe > .001) { // a rush of foam between places
         vec2 w = vec2(vUv.x * uAsp, vUv.y); float a = texture2D(uNoise, w * .55 + vec2(0., -uT * .35)).r, b = texture2D(uNoise, w * .9 + vec2(uT * .05, -uT * .6)).b, k = texture2D(uNoise, w * 2.1 - vec2(0., uT * .9)).b;
         float m = smoothstep(1.08 - uWipe * 1.4, 1.36 - uWipe * 1.4, a * .75 + (1. - b) * .25 + .15 * (.5 - abs(vUv.y - .5))); c = mix(c, mix(vec3(.02, .26, .36), vec3(.55, .86, .88), clamp(a * 1.5 - .45 + (1. - k) * .30 - b * .35, 0., 1.)), m); }
-      c = film(c * mix(1.2, 1.0, uDry)); float l = dot(c, vec3(.2, .7, .1)); c = mix(vec3(l), c, 1.16);
+      c = film(c * mix(1.2, 1., uDry)); float l = dot(c, vec3(.2, .7, .1)); c = mix(vec3(l), c, 1.16);
+      c = mix(c, c * c * (3. - 2. * c), .26);
       vec2 v = vUv - .5; c *= 1. - dot(v, v) * .55;
       c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c));
       c += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)) + uT)) - .5) / 160.;
       gl_FragColor = vec4(c, 1.);
-    }`, { tA: tex(main), tF: tex(far1), tG: tex(glow1), tS: tex(shafts), tD: { value: main.depthTexture }, uT: shared.uT, uAsp: { value: 1 }, uShaft: { value: 1 }, uWipe: { value: 0 }, uDry: { value: 0 }, uNoise: shared.uNoise, uCur: { value: new T.Vector2(-9, -9) }, ...lens });
+    }`, { tA: tex(main), tF: tex(far1), tG: tex(glow1), tS: tex(shafts), tO: tex(shade2), uOcc: { value: 1 }, tD: { value: main.depthTexture }, uT: shared.uT, uAsp: { value: 1 }, uShaft: { value: 1 }, uWipe: { value: 0 }, uDry: { value: 0 }, uNoise: shared.uNoise, uCur: { value: new T.Vector2(-9, -9) }, ...lens });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(qs, cam2); };
   const blur = (a, b, k) => { for (const [s, d, x, y] of [[a, b, k, 0], [b, a, 0, k]]) { pBlur.uniforms.tA.value = s.texture; pBlur.uniforms.uTx.value.set(x / s.width, y / s.height); pass(pBlur, d); } };
 
@@ -194,20 +210,20 @@ export function createOcean(canvas, { light, reduced }) {
     W = innerWidth; H = canvas.clientHeight || innerHeight; tall = W / H < 0.85;
     const pr = Math.min(devicePixelRatio || 1, cap) * quality; renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
     const w = Math.max(2, Math.round(W * pr)), h = Math.max(2, Math.round(H * pr)), q = (t, k) => t.setSize(Math.ceil(w / k), Math.ceil(h / k));
-    main.setSize(w, h); q(far1, 3); q(far2, 3); q(glow1, 6); q(glow2, 6); q(shafts, light ? 4 : 3); q(mirror, 2); store?.uRes.value.set(w, h);
+    main.setSize(w, h); q(far1, 3); q(far2, 3); q(glow1, 6); q(glow2, 6); q(shafts, light ? 4 : 3); q(shade1, 2); q(shade2, 2); pSoft.uniforms.uTx.value.set(2 / w, 2 / h);
     pFar.uniforms.uTx.value.set(0.9 / w, 0.9 / h); pOut.uniforms.uAsp.value = W / H;
-    camera.aspect = W / H; camera.fov = tall ? 52 : 42; camera.updateProjectionMatrix();
+    camera.aspect = W / H; camera.fov = tall ? 52 : 42; camera.updateProjectionMatrix(); { const t = Math.tan((camera.fov * Math.PI) / 360); pShade.uniforms.uLens.value.set(t * camera.aspect, t); }
     speckMat.uniforms.uPx.value = pr * H / 900; bubMat.uniforms.uPx.value = h / (2 * Math.tan((camera.fov * Math.PI) / 360));
   }
 
   // ---------- state ----------
   const cursor = { x: 0, y: 0, on: 0, sx: 0, sy: 0 }, look = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3(), M = new T.Matrix4(), aim = new T.Vector3(), soft = new T.Vector3(), lastAim = new T.Vector3(), prev = new T.Vector3(), right = new T.Vector3(), top = new T.Vector3();
+  let reel = -1, freed = -1, slid = 0, landed = null;                 // the ride up on the line: seconds since the bite, seconds since it slipped away
   let chapter = 0, time = 0, off = 0, lastChapter = 0, frames = 0, slow = 0, wag = 0, step = 1 / 60, place = -1, fresh = true, wipe = 0, veil = 0, veilTo = 0, waterline = 0, leapT = 3, wet = false, picked = -1, hover = -1, ripT = 0;
   const shot = {}, KEYS = ["y", "dist", "around", "lift", "blur", "ax", "ay"];
   const read = (i, more = {}) => { const s = { ...SHOTS[i], ...(tall ? { dist: SHOTS[i].dist * 1.35, ...SHOTS[i].T } : 0), ...more }, p = tall ? s.tall : s.at; s.ax = p[0]; s.ay = p[1]; return s; };
   function frameShot(c) {
-    const i = Math.min(LAST - 1, Math.floor(c)), t = c - i; let a = read(i), b = read(i + 1), k = smooth(0, 1, t);
-    if (LEAVE[i]) { if (t < 0.5) { b = read(i, LEAVE[i]); k = smooth(0, 0.5, t); } else { a = read(i + 1, ENTER[i + 1]); k = smooth(0.5, 1, t); } }
+    const i = Math.min(LAST - 1, Math.floor(c)), t = c - i; const a = read(i), b = read(i + 1), k = smooth(0, 1, t);
     for (const n of KEYS) shot[n] = lerp(a[n], b[n], k);
   }
   // half the height of the view at a given distance
@@ -221,40 +237,37 @@ export function createOcean(canvas, { light, reduced }) {
     step += (dt - step) * 0.25; dt = step;                            // even out uneven frames, so motion stays smooth
     time += dt; chapter += (target - chapter) * ease(8); if (Math.abs(target - chapter) < 1e-4) chapter = target;
     const c = clamp(chapter, 0, LAST), dive = clamp((c - lastChapter) / dt, -3, 3); lastChapter = c; frameShot(c);
+    if (reel >= 0) { reel += dt; shot.y = lerp(shot.y, -1.6, smooth(0.5, 2.5, reel) ** 1.4); shot.dist += smooth(0.3, 2, reel) * 1.5; if (reel > 1.95) veilTo = 1; if (reel > 2.5 && landed) { const go = landed; landed = null; go(); } }
     veil += (veilTo - veil) * ease(9); cursor.on = Math.max(0, cursor.on - dt / 5); const k = smooth(0, 0.35, cursor.on), calm = reduced ? 0 : 1;
     cursor.sx += (cursor.x * k - cursor.sx) * ease(5); cursor.sy += (cursor.y * k - cursor.sy) * ease(5);
-
-    // which place are we in?
-    const inStore = c >= CATCH + 0.5 && c < COUNTER + 0.5; if (inStore) openStore();
-    const cartX = -clamp(c - SHOP, 0, 4) * AISLE - smooth(COUNTER - 1, COUNTER, c) * (Math.abs(COUNTER_X) - 4 * AISLE - 11.5);
 
     // ---------- camera ----------
     const az = shot.around + calm * (Math.sin(time * 0.17) * 0.05 + cursor.sx * 0.07), el = shot.lift + calm * (Math.sin(time * 0.13) * 0.02 - cursor.sy * 0.04);
     tmp.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     right.set(Math.cos(az), 0, -Math.sin(az)); top.crossVectors(tmp, right);
-    // in the ocean the fish moves within the view; on land the view is placed around the subject
-    const jump = smooth(COUNTER - 0.55, COUNTER - 0.05, c), offset = inStore ? 1 : 1 - smooth(0, 0.8, c);
-    look.set(inStore ? lerp(cartX, COUNTER_X, smooth(COUNTER - 1, COUNTER, c)) : 0, shot.y, 0);
+    const offset = 1 - smooth(0, 0.8, c); look.set(0, shot.y, 0);           // under water the fish moves within the view; above it the view is placed around the fish
     look.addScaledVector(right, -shot.ax * half(shot.dist) * camera.aspect * offset).addScaledVector(top, -shot.ay * half(shot.dist) * offset);
     camera.position.copy(tmp).multiplyScalar(shot.dist).add(look); camera.lookAt(look); camera.updateMatrixWorld();
 
-    const now = inStore ? STORE : camera.position.y > 0.05 ? SKY : WATERISH;
+    const now = camera.position.y > 0.05 ? SKY : WATERISH;
     if (now !== place) {
-      place = now; fresh = true; shared.uAir.value = now; shared.uSun.value.copy(now === SKY ? SKY_SUN : SUN); (now === STORE ? store.scene : scene).add(hero);
+      place = now; fresh = true; shared.uAir.value = now; shared.uSun.value.copy(now === SKY ? SKY_SUN : SUN); heroMat.uniforms.uAir.value = now;
       above.group.forEach((o) => { o.visible = now === SKY; }); surface.visible = shoal.visible = dust.visible = now === WATERISH; reef.objs.forEach((o) => { o.visible = now === WATERISH; });
     }
-    const cross = Math.exp(-Math.pow((camera.position.y - 0.05) / 0.55, 2)) * (inStore ? 0 : 1), pass45 = Math.max(0, 1 - Math.abs(c - CATCH - 0.5) / 0.2), pass1011 = Math.max(0, 1 - Math.abs(c - COUNTER - 0.5) / 0.2);
-    wipe = Math.max(cross * (c < 1 ? 1 : 0), smooth(0, 0.8, pass45), smooth(0, 0.8, pass1011), veil);
+    const cross = Math.exp(-Math.pow((camera.position.y - 0.05) / 0.55, 2));
+    wipe = Math.max(cross * (c < 1 ? 1 : 0), veil);
 
-    // ---------- the water moves past; it holds still at the crab clearing ----------
-    const still = smooth(0.75, 0.25, Math.abs(c - FLOOR)), speed = ((reduced ? 0.5 : 1.8) + Math.min(Math.abs(dive) * 2.2, 5) + dart * 2.5) * (1 - still);
-    if (c > COUNTER + 0.5 && still > 0) { const want = clearing + PERIOD * Math.round((off - clearing) / PERIOD); if (fresh || still === 1) off = want; else off += (want - off) * ease(3); } else off += speed * dt;
+    // ---------- the water moves past; it holds still in the market and at the crab clearing ----------
+    const still = smooth(0.75, 0.25, Math.abs(c - FLOOR)), here = smooth(KELP + 0.05, KELP + 0.5, c) * (1 - smooth(STALL + 0.4, STALL + 0.8, c)), speed = ((reduced ? 0.5 : 1.8) + Math.min(Math.abs(dive) * 2.2, 5) + dart * 2.5 + (reel >= 0 ? 3 : 0)) * (1 - still);
+    const at = street(c) + ((tall ? 0 : 3) - 4.5 * Math.sin(shot.around)) / Math.cos(shot.around), open = place === WATERISH && c > KELP + 0.04 && c < FLOOR - 0.06; if (open && !fresh) off += (at - slid) * smooth(0, 0.25, Math.min(c - KELP, FLOOR - c)); slid = at;
+    if (c > STALL + 0.3 && still > 0) { const want = clearing + PERIOD * Math.round((off - clearing) / PERIOD); if (fresh || still === 1) off = want; else off += (want - off) * ease(3); } else off += speed * (1 - here) * dt;
+    { const m = shared.uMk.value; m[0] = at; m[1] = open ? 1 : 0; m[2] = open ? smooth(KELP + 0.15, SHOP - 0.1, c) * (1 - smooth(STALL + 0.1, STALL + 0.8, c)) : 0; market.show(open, place === WATERISH ? smooth(KELP - 0.75, KELP - 0.15, c) * (1 - smooth(SHOP - 0.5, SHOP - 0.05, c)) : 0); }
     shared.uT.value = time % 3600; shared.uOff.value = off % (PERIOD * 40);
     const o = ((off % PERIOD) + PERIOD) % PERIOD; reef.ground.forEach((g, i) => { g.position.x = o + (i - 2) * PERIOD; g.updateMatrixWorld(); });
 
     // ---------- the fish ----------
     dart = Math.max(0, dart - dt * 1.5); let effort = 0.7, flow = 1;
-    const hooked = c < SHOP ? smooth(CATCH + 0.06, CATCH + 0.3, c) : 0, nearLure = place === WATERISH ? smooth(0.55, 0.2, Math.abs(c - CATCH)) : 0; prev.copy(pos);
+    const hooked = reel >= 0 ? smooth(0.1, 0.55, reel) : 0, nearLure = place === WATERISH ? smooth(LAST - 0.6, LAST - 0.15, c) : 0; prev.copy(pos);
     if (place === WATERISH) {
       // resting path: a slow S from side to side, or your cursor
       const weave = calm * Math.sin(time * 0.85), wx = shot.ax + calm * (Math.sin(time * 0.29) * 0.09), wy = shot.ay + calm * Math.sin(time * 0.41 + 1) * 0.07;
@@ -266,28 +279,28 @@ export function createOcean(canvas, { light, reduced }) {
         if (fresh) lure.position.copy(tmp); lure.position.lerp(tmp, ease(6)); lure.rotation.set(Math.sin(time * 1.3) * 0.12, time * 1.9, Math.sin(time * 1.1) * 0.16);
         aim.lerp(tmp.copy(lure.position).add(tmp2.set(lerp(2.75, 0.35, hooked) + Math.sin(time * 1.4) * 0.3, lerp(-0.1, -2.1, hooked), 0)), nearLure);
       }
-      if (fresh) { pos.copy(aim); if (c > COUNTER) pos.y += 5; vel.set(0, 0, 0); soft.copy(aim); }
+      if (fresh) { pos.copy(aim); vel.set(0, 0, 0); soft.copy(aim); }
       soft.lerp(aim, ease(7 + dart * 14)); vel.addScaledVector(tmp.copy(soft).sub(pos), (6 + dart * 16) * dt).multiplyScalar(Math.exp(-dt * (3.6 + dart * 2))); pos.addScaledVector(vel, dt);
       // always swimming forward, bending toward where it is going
-      const home = smooth(FLOOR + 0.3, LAST, c); tmp.set(-2.6, home * 1.0, weave * 1.05).addScaledVector(vel, 1.05); tmp.y -= dive * 0.8 * (1 - hooked); tmp.y *= 0.8;
+      tmp.set(-2.6, 0, weave * 1.05).addScaledVector(vel, 1.05); tmp.y -= dive * 0.8 * (1 - hooked); tmp.y *= 0.8;
       if (vel.x > 0.6) tmp.addScaledVector(tmp2.copy(camera.position).sub(pos).normalize(), Math.min(vel.x, 3) * 0.9);   // turn around facing you
       tmp.normalize().lerp(tmp2.set(-0.12 + Math.sin(time * 9) * 0.22, 1, Math.cos(time * 7) * 0.2), hooked).normalize();
       if (hooked > 0) lure.position.lerp(tmp2.copy(pos).addScaledVector(head, 2.2), hooked);
       side.copy(head); if (fresh) head.copy(tmp); head.lerp(tmp, ease(3.8)).normalize(); effort = 0.78 + vel.length() * 0.11 + Math.abs(dive) * 0.25 + dart * 0.6 + hooked * 0.6;
     } else if (place === SKY) {
-      // now and then the mahi-mahi leaps behind the otter
-      lure.visible = false; leapT += dt; if (leapT > 5.4) leapT = 0; const u = leapT / 1.35, X = tall ? 1.0 : 6.2, Z = -10, at = (q, out) => out.set(X + 2.6 - q * 5.4, -1.5 + 13.2 * q * (1 - q), Z);
-      if (u < 1.05) { at(u, pos); at(u + 0.02, tmp); side.copy(head); head.copy(tmp).sub(pos).normalize(); } else pos.set(0, -30, 0);
-      const isWet = pos.y < swell(pos.x, pos.z, time); if (isWet !== wet && u < 1.05) { above.ripple(pos.x, pos.z); for (let i = 0; i < 40; i++) blow(tmp.set(pos.x + (Math.random() - 0.5) * 0.9, 0.12, pos.z + (Math.random() - 0.5) * 0.5), 0.015 + Math.random() ** 2 * 0.06, 3.6, true); } wet = isWet; effort = 1.3;
-    } else {
-      // riding on ice through the store, then a jump to the counter, then away
-      lure.visible = false; side.copy(head); flow = 0.42; const flop = Math.max(0, Math.sin(time * 0.9)) ** 8 * calm, out = smooth(COUNTER + 0.06, COUNTER + 0.5, c), cy = 4.02 + flop * 0.12 + dart * 0.5;
-      pos.set(lerp(cartX - 0.1, COUNTER_X - 0.1, jump), lerp(cy, store.bed(0.35) + 0.42 + flop * 0.12 + dart * 0.5, jump) + Math.sin(jump * Math.PI) * 3.4, lerp(0, 0.35, jump)); pos.x -= out * 2.5; pos.y += out * 7.5; pos.z += out * 3;
-      head.set(-1, Math.sin(time * 2.2) * 0.03 + Math.cos(Math.min(jump, 1) * Math.PI) * Math.sin(jump * Math.PI) * 0.7 + out * 1.5 + dart * Math.sin(time * 16) * 0.2, 0.12 + Math.sin(time * 1.1) * 0.05 + out * 0.5).normalize();
-      effort = 0.34 + flop * 0.9 + Math.sin(jump * Math.PI) * 1.1 + out * 1.2 + dart * 0.9; flow = 0.42 + flop + jump * (1 - jump) * 3 + out + dart;
-      store.cart.position.x = cartX; store.cart.rotation.z = clamp(dive, -1.5, 1.5) * -0.012; store.uCart.value.set(cartX, 0, 0);
-      // goods react to the cursor
-      tmp.set(cursor.sx, cursor.sy, 0.5).unproject(camera).sub(camera.position).normalize(); const d = (store.SHELF_Z - camera.position.z) / tmp.z; tmp.multiplyScalar(d).add(camera.position); store.uPick.value.set(tmp.x, tmp.y, d > 0 ? k * calm : 0);
+      // cruising with its back out of the water, then a big slow leap against the sun; click to make it jump
+      if (fresh) { leapT = reduced ? 9 : 0.12; soft.set(0, 0, 0); head.set(-1, 0, 0); wet = false; } leapT += dt; const rest = smooth(0.42, 0.1, c); if (leapT > (reduced ? 1e9 : 8.5)) leapT = 0;
+      const span = 2.3, u = leapT / span, flying = u < 1, wander = calm * Math.sin(time * 0.45), wantX = flying ? soft.x : lerp(wander * 1.1, (cursor.sx - shot.ax) * half(shot.dist) * camera.aspect * 0.8, k * (tall ? 0.3 : 1)), wantZ = flying ? 0 : calm * Math.sin(time * 0.7) * 0.9;
+      soft.x += clamp(wantX - soft.x, -2.4, 2.4) * ease(1.6); soft.z += (wantZ - soft.z) * ease(1.6); side.copy(head);
+      if (flying) { // time slows down near the top of the arc
+        const q = clamp(u + 0.085 * Math.sin(u * Math.PI * 2)), X = tall ? 2.1 : 2.9, at = (t, out) => out.set(soft.x + X - t * 2 * X, -1.7 + (tall ? 11.4 : 12.6) * t * (1 - t), soft.z + (t - 0.5) * 0.9); at(q, pos); at(q + 0.02, tmp); tmp.sub(pos).normalize(); head.lerp(tmp, u < 0.05 ? 1 : ease(12)).normalize(); roll += Math.sin(u * Math.PI) * dt * 1.2;
+      } else { tmp.set(soft.x - 0.2 * smooth(1, 1.6, u), -0.16 + swell(soft.x, soft.z, time) * 0.8 - (1 - smooth(1, 1.7, u)) * 1.5 - smooth(7.2, 8.4, leapT) * 1.2, soft.z); pos.lerp(tmp, ease(u < 1.05 ? 40 : 5)); tmp.set(-1, Math.sin(time * 1.5) * 0.05 + 0.03, Math.cos(time * 0.7) * 0.28 * calm).normalize(); head.lerp(tmp, ease(3)).normalize(); }
+      const isWet = pos.y < 0.05; if (isWet !== wet && !fresh && leapT < span + 0.4) { above.ripple(pos.x, pos.z); setTimeout(() => above.ripple(pos.x - 0.3, pos.z), 160); for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, v = 0.6 + Math.random() * 1.6; blow(tmp.set(pos.x + (Math.random() - 0.5) * 1.6, 0.1, pos.z + (Math.random() - 0.5) * 0.5), 0.012 + Math.random() ** 3 * 0.085, 1, true); bub[nextB].v.set(Math.cos(a) * v - 0.5, 2.2 + Math.random() * 3.6, Math.sin(a) * v); } } wet = isWet;
+      if (flying && pos.y > 0.4 && Math.random() < dt * 60) { tmp.copy(pos).addScaledVector(head, -2.4 + Math.random() * 2.4); blow(tmp, 0.01 + Math.random() * 0.03, 0.7, true); }   // water streaming off
+      if (!flying && Math.random() < dt * 16) { tmp.copy(pos).addScaledVector(head, 1.7); tmp.y = 0.12; blow(tmp, 0.01 + Math.random() * 0.022, 1.3, true); }
+      above.uFish.value = [pos.x, pos.z, smooth(0.7, -0.1, pos.y) * smooth(-1.6, -0.5, pos.y) * rest, Math.atan2(-head.z, -head.x)]; effort = flying ? 1.05 : 0.95; flow = flying ? 0.75 : 1;
+      // arriving on the line: halfway up the leap the fish shakes the hook, and the lure flies off without it
+      if (freed >= 0) { freed += dt; lure.visible = freed < 2.4; if (freed < 0.62) lure.position.copy(pos).addScaledVector(head, 2.25); else { const q = freed - 0.62; lure.position.x -= dt * 2.2; lure.position.y += dt * (3 + q * 9); lure.rotation.z += dt * 7; } if (freed > 2.4) freed = -1; } else lure.visible = false;
     }
     const yaw = clamp((side.z * head.x - side.x * head.z) / dt, -4, 4);
     turn += (clamp(yaw * 0.40, -0.9, 0.9) - turn) * ease(4.5); roll += (clamp(yaw * 0.17, -0.45, 0.45) - roll) * ease(3.5);
@@ -298,12 +311,12 @@ export function createOcean(canvas, { light, reduced }) {
     if (place === SKY) {
       tmp.set(cursor.x, cursor.y, 0.5).unproject(camera).sub(camera.position).normalize(); const d = -camera.position.y / tmp.y; ripT -= dt;
       if (cursor.on > 0.95 && d > 0 && d < 40 && ripT < 0) { tmp.multiplyScalar(d).add(camera.position); if (tmp.distanceTo(lastAim) > 0.25) { above.ripple(tmp.x, tmp.z); lastAim.copy(tmp); ripT = 0.13; } }
-      above.update(dt, time, (cursor.sx - shot.ax * k) * 1.2, (cursor.sy - shot.ay * k) * 1.2, smooth(0.42, 0.1, c));
     }
     if (place === WATERISH) {
       onPlane(cursor.x, cursor.y, tmp2); const touch = cursor.on > 0.6;
       small.forEach((f, i) => {
         const s = f.s, w = time * 0.35 + f.ph; aim.set(s.at[0] + Math.sin(time * 0.16 + f.k * 2) * 2.4, (s.fixed ? 0 : shot.y) + s.at[1] + Math.sin(time * 0.21 + f.k) * 0.5, s.at[2] + Math.cos(time * 0.13 + f.k) * 1.2).add(f.o);
+        if (f.k === 1) { aim.y += here * 4.2; aim.z -= here * 5.5; aim.x += here * 4; }      // the pink ones come along and circle above the stalls
         aim.x += Math.sin(w * f.f) * 0.5; aim.y += Math.sin(w * 1.3) * 0.18; aim.z += Math.cos(w * f.f) * 0.4;
         if (!f.p || fresh) f.p = aim.clone();
         tmp.copy(aim).sub(f.p).multiplyScalar(1.5); f.v.addScaledVector(tmp, dt).multiplyScalar(Math.exp(-dt * 1.3));
@@ -320,16 +333,33 @@ export function createOcean(canvas, { light, reduced }) {
       shoal.instanceMatrix.needsUpdate = true; swim.needsUpdate = true;
     }
 
-    // ---------- crabs walk in from the side ----------
-    const crabby = place === WATERISH && c > COUNTER + 0.55; hover = -1;
+    // ---------- two crabs are waiting with their cards, the third walks in ----------
+    const crabby = place === WATERISH && c > STALL + 0.55, blobs = shared.uBlob.value; hover = -1;
     crabs.forEach((b, i) => {
-      b.mesh.visible = crabby; if (!crabby) { b.x = 9 + i * 1.6; return; }
-      const z = tall ? [1.2, 0.2, 1.3][i] : [1.9, 0.0, 2.1][i], wide = half(shot.dist - z) * camera.aspect, home = look.x + (tall ? [-0.62, 0.0, 0.62] : [0.06, 0.36, 0.64])[i] * wide + Math.sin(time * 0.35 + i * 2) * 0.22, d = (c > LAST - 0.6 ? home + 12 : home) - b.x, v = clamp(d * 1.6, -3.4, 3.4);
-      b.x += v * dt; const s = tall ? 0.6 : 1.0, y = height(b.x - off, z); b.mesh.position.set(b.x, y, z); b.mesh.scale.set(s, s, s); b.mesh.rotation.set(0, clamp((camera.position.x - b.x) * 0.05, -0.4, 0.4) + Math.sin(time * 0.5 + i) * 0.1, (height(b.x + 0.5 - off, z) - height(b.x - 0.5 - off, z)) * 0.8);
-      tmp.set(b.x, y + 0.45 * s, z).project(camera); b.sx = tmp.x; b.sy = tmp.y; tmp.set(b.x, y + 1.25 * s, z).project(camera); b.lx = tmp.x; b.ly = tmp.y;
-      const near = cursor.on > 0.5 && Math.abs(cursor.x - b.sx) * camera.aspect < 0.2 && Math.abs(cursor.y - b.sy) < 0.17; if (near) hover = i;
-      b.u.uStep.value += Math.abs(v) * dt * 7 + dt * 0.3; b.u.uWalk.value += (clamp(Math.abs(v) * 1.2, 0, 1) - b.u.uWalk.value) * ease(6); b.wave += ((near || picked === i ? 1 : 0) - b.wave) * ease(8); b.u.uWave.value = b.wave; b.u.uGlow.value = b.wave;
+      const z = tall ? [1.5, 0.1, 1.7][i] : [1.9, -0.5, 2.2][i], wide = half(shot.dist - z) * camera.aspect, home = look.x + (tall ? [-0.60, 0.02, 0.60] : [0.02, 0.36, 0.71])[i] * wide + Math.sin(time * 0.35 + i * 2) * 0.08, away = look.x + wide + 1.8;
+      b.mesh.visible = crabby; if (!crabby) { b.x = i < 2 ? home : away; blobs[i * 4 + 3] = 0; return; }
+      const goal = c > LAST - 0.6 ? home + 12 : i === 2 && c < FLOOR - 0.12 ? away : home; if (fresh) b.x = i < 2 ? home : away; if (i === 2 && b.x > away + 2) b.x = away;
+      const d = goal - b.x, v = clamp(d * 1.5, -2.3, 2.3); b.x += v * dt;
+      const s = tall ? 0.62 : 1.0, y = height(b.x - off, z), busy = clamp(Math.abs(v), 0, 1); b.mesh.position.set(b.x, y, z); b.mesh.scale.set(s, s, s); b.mesh.rotation.set(0, clamp((camera.position.x - b.x) * 0.07, -0.4, 0.4) + Math.sin(time * 0.5 + i) * 0.05, (height(b.x + 0.5 - off, z) - height(b.x - 0.5 - off, z)) * 0.8);
+      blobs.set([b.x, z, 1.05 * s, 0.75], i * 4);
+      // the answer rises from behind the question, comes around to the front, and the page takes over from there
+      b.pull = clamp(b.pull + (picked === i ? dt : -dt) / (reduced ? 0.01 : 0.62)); const q = b.pull, rise = smooth(0, 0.55, q) - smooth(0.62, 1, q), front = smooth(0.5, 0.68, q); b.answer.visible = q > 0 && q < 1; b.answer.position.set(Math.sin(q * Math.PI) * 0.12, CARD.y + rise * CARD.h * 0.98, 0.30 + front * 0.2); b.answer.rotation.z = Math.sin(q * Math.PI) * -0.10; b.u.uPull.value = Math.sin(clamp(q / 0.7) * Math.PI);
+      b.paper.rotation.z = Math.sin(time * 1.4 + i * 2) * 0.025 + busy * Math.sin(b.u.uStep.value) * 0.05; b.paper.position.y = CARD.y + Math.sin(b.u.uStep.value * 2) * 0.025 * busy;
+      tmp.set(b.x, y + 1.15 * s, z + 0.37 * s); const far = tmp.distanceTo(camera.position), hy = s / half(far); tmp.project(camera); b.sx = tmp.x; b.sy = tmp.y; tmp.set(b.x, y + (CARD.y + 0.05) * s, z + 0.37 * s).project(camera); b.lx = tmp.x; b.ly = tmp.y; b.wide = (CARD.w * hy) / camera.aspect;
+      const near = cursor.on > 0.2 && Math.abs(cursor.x - b.sx) * camera.aspect < hy * 0.9 && Math.abs(cursor.y - b.sy) < hy * 1.08; if (near) hover = i;
+      b.u.uStep.value += Math.abs(v) * dt * 7 + dt * 0.3; b.u.uWalk.value += (busy - b.u.uWalk.value) * ease(6); b.wave += ((near || picked === i ? 1 : 0) - b.wave) * ease(8); b.u.uWave.value = b.wave; b.u.uGlow.value = b.wave;
     });
+    // ---------- the red crab: meets the fish on the reef, then walks along the market with it ----------
+    { const m = pal.mesh, shop = c > KELP + 0.5, ps = tall ? (shop ? 0.6 : 0.45) : shop ? 0.85 : 1.15, z = shop ? -1.5 : tall ? -10.5 : -5, d = shot.dist - z, wide = half(d) * camera.aspect, wave = 0.5 + 0.5 * Math.sin(time * 0.8); let walk = 0; m.visible = false;
+      if (place === WATERISH && ((c > 2.25 && c < KELP - 0.3) || (open && c > SHOP - 0.5))) {
+        const q = clamp(c, SHOP, STALL) - SHOP, i = Math.min(q | 0, 4), t = smooth(0.15, 0.85, q - i), perch = lerp(PERCH[i] - i * GAP, PERCH[i + 1] - (i + 1) * GAP, t), up2 = smooth(0.12, 0, t) + smooth(0.88, 1, t), x = shop ? at + perch : look.x + lerp(1.5, 0.42, smooth(2.35, 2.95, c)) * wide, y = shop ? SAND + 0.92 * up2 : height(x - off, z);
+        palAt.set(x, y, z); if (tall && !shop) palAt.copy(pos).add(tmp2.set(0.1 + (1 - smooth(2.35, 2.95, c)) * 7, 0.62, 0.32));   // on phones the words cover the sand, so it rides on the fish's back
+        m.position.copy(palAt); m.visible = true; walk = shop ? clamp(1 - up2) : tall ? 0.2 : 1; m.rotation.set(0, az * 0.8 + 0.25 * walk, shop ? 0 : (height(x + 0.4 - off, z) - height(x - 0.4 - off, z)) * 0.8); if (shop || !tall) blobs.set([x, z, 1.05 * ps, 0.75], 0);
+      }
+      m.scale.set(ps, ps, ps); pal.wave += (wave - pal.wave) * ease(5); pal.u.uWave.value = pal.wave; pal.u.uWalk.value += (walk - pal.u.uWalk.value) * ease(6); pal.u.uStep.value += dt * (0.4 + walk * 9); }
+    // goods lean out toward the cursor
+    if (open) { tmp.set(cursor.sx, cursor.sy, 0.5).unproject(camera).sub(camera.position).normalize(); const d = (market.shelf - camera.position.z) / tmp.z; market.uPick.value.copy(tmp.multiplyScalar(d).add(camera.position)); if (!(k * calm > 0.3)) market.uPick.value.y = -99; }
+    { const y = lerp(height(pos.x - off, pos.z), SAND, here), up2 = pos.y - y; blobs.set([pos.x + 0.54 * up2, pos.z - 0.41 * up2, 1.5 + up2 * 0.12, place === WATERISH ? 0.6 * smooth(9, 2, up2) : 0], 12); }
 
     // ---------- bubbles under water, drops above it ----------
     if (place === WATERISH) {
@@ -339,21 +369,21 @@ export function createOcean(canvas, { light, reduced }) {
       if (Math.random() < dt * (0.5 + dart * 26 + hooked * 14)) { tmp.copy(pos).addScaledVector(head, 2.0); tmp.y -= 0.15; blow(tmp, 0.012 + Math.random() * 0.04, 0.6); }
     }
     bub.forEach((b, i) => {
-      b.t += dt; const live = b.t < b.life && (b.drop ? b.p.y > -0.2 : b.p.y < -0.1) && place !== STORE;
+      b.t += dt; const live = b.t < b.life && (b.drop ? b.p.y > -0.2 : b.p.y < -0.1);
       if (live && b.drop) { b.v.y -= 7 * dt; b.p.addScaledVector(b.v, dt); }
       else if (live) { b.v.y += (1.5 - b.v.y) * dt * 1.6; b.v.x += (speed * 0.35 - b.v.x) * dt; b.v.z *= Math.exp(-dt * 2); b.p.addScaledVector(b.v, dt); b.p.x += Math.sin(b.t * 7 + i) * dt * 0.18; }
-      const g = live && b.drop === (place === SKY) ? b.r * smooth(0, 0.12, b.t) * smooth(b.life, b.life - 0.25, b.t) : 0; bP.array.set([b.p.x, b.p.y, b.p.z, g], i * 4);
+      const g = live && b.drop === (place !== WATERISH) ? b.r * smooth(0, 0.12, b.t) * smooth(b.life, b.life - 0.25, b.t) : 0; bP.array.set([b.p.x, b.p.y, b.p.z, g], i * 4);
     });
     bP.needsUpdate = true;
 
     lens.uFocus.value = place === SKY ? shot.dist : camera.position.distanceTo(pos); if (c > FLOOR - 0.5 && c < FLOOR + 0.5) lens.uFocus.value = shot.dist - 0.8; lens.uBlur.value = shot.blur;
-    const O = pOut.uniforms; O.uCur.value.set(cursor.on > 0.1 ? cursor.x * 0.5 + 0.5 : -9, cursor.y * 0.5 + 0.5); O.uShaft.value = place === WATERISH ? 1 : 0; O.uDry.value = place === WATERISH ? 0 : 1; O.uWipe.value = clamp((wipe - 0.08) / 0.92); fresh = false;
+    const O = pOut.uniforms; O.uCur.value.set(cursor.on > 0.1 ? cursor.x * 0.5 + 0.5 : -9, cursor.y * 0.5 + 0.5); O.uShaft.value = place === WATERISH ? 1 - 0.55 * shared.uMk.value[2] : 0; O.uDry.value = place === WATERISH ? 0 : 1; O.uOcc.value = place === SKY ? 0 : 1; O.uWipe.value = clamp((wipe - 0.08) / 0.92); fresh = false;
   }
 
   function draw() {
-    const world = place === STORE ? store.scene : scene;
-    if (place === STORE) { shared.uFlip.value = -1; store.floor.visible = false; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(world, camera); shared.uFlip.value = 1; store.floor.visible = true; }
-    renderer.setRenderTarget(main); renderer.clear(); renderer.render(world, camera);
+    if (place === WATERISH) reef.cull(camera, shared.uOff.value, shared.uMk.value[1] ? shared.uMk.value[0] : null);
+    renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
+    if (place !== SKY) { pass(pShade, shade1); pass(pSoft, shade2); }
     pass(pFar, far1); blur(far1, far2, 1.5); blur(far1, far2, 1);
     pass(pGlow, glow1); blur(glow1, glow2, 1); blur(glow1, glow2, 2);
     if (place === WATERISH) { pShaft.uniforms.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); pShaft.uniforms.uSeed.value = (time * 7.13) % 1; pass(pShaft, shafts); blur(shafts, far2, 0.8); }
@@ -369,13 +399,14 @@ export function createOcean(canvas, { light, reduced }) {
       update(Math.min(dt, 0.05), target); draw();
     },
     point(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; },
-    burst(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; dart = 1; if (place === SKY) above.startle(); if (place === WATERISH) { onPlane(x, y, aim); for (let i = 0; i < 26; i++) blow(aim, 0.015 + Math.random() ** 2 * 0.1, 3.2); } },
+    burst(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; dart = 1; if (place === SKY && leapT > 2.6 && !reduced) leapT = 0; if (place === WATERISH) { onPlane(x, y, aim); for (let i = 0; i < 26; i++) blow(aim, 0.015 + Math.random() ** 2 * 0.1, 3.2); } },
     // foam covers the screen while the page jumps far away
     veil(on) { veilTo = on ? 1 : 0; },
-    jump(to) { chapter = lastChapter = to; fresh = true; },
-    warmUp: openStore,
-    // the crabs: where their labels go, which one is under the cursor, which story is open
-    crabs: () => (place === WATERISH && chapter > FLOOR - 0.4 && chapter < FLOOR + 0.3 ? crabs.map((b) => [b.lx, b.ly]) : null),
+    jump(to) { chapter = lastChapter = to; fresh = true; reel = freed = -1; },
+    // the fish bites, the line pulls it up, and at the top it leaps free (then() runs behind the foam)
+    ride(then) { reel = 0; landed = () => { then(); reel = -1; freed = 0; veilTo = 0; }; },
+    // the crabs: where they hold their cards, which one is under the cursor, which story is open
+    crabs: () => (place === WATERISH && chapter > FLOOR - 0.4 && chapter < FLOOR + 0.3 ? crabs.map((b) => [b.lx, b.ly, b.wide]) : null),
     crabAt: () => hover,
     pick(i) { picked = i; },
   };
