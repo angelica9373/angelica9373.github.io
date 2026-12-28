@@ -20,6 +20,7 @@ let told = -1, telling = 0; const more = $(".more");              // the little 
 function onScroll() {
   target = chapterAt(scrollY); const here = Math.round(target);
   if (here !== told) { const first = told < 0; told = here; clearTimeout(telling); tale.classList.add("is-changing"); telling = setTimeout(() => { tale.textContent = pages[here].dataset.tale; tale.classList.remove("is-changing"); }, first ? 0 : 420); }
+  root.classList.toggle("is-top", target < 0.35);
   // words fade out between pages, so you never read two at once
   cols.forEach((c, i) => { const d = Math.abs(target - i), o = clamp(1.25 - d * 2.6, 0, 1); c.style.opacity = o; c.style.visibility = o ? "visible" : "hidden"; });
   more.classList.toggle("is-on", tops[here][1] - scrollY > 12 && Math.abs(target - here) < 0.02);
@@ -32,7 +33,7 @@ addEventListener("resize", () => { measure(); onScroll(); ocean?.resize(); });  
 new ResizeObserver(() => { measure(); onScroll(); }).observe($("main"));
 
 // ---------- glide to a page ----------
-const LONG = { 0: 1500, 4: 2300, 10: 1900, 11: 1400 };       // these trips have more to see: the dive, the way to the market and back out
+const LONG = { 0: 1500, 4: 2300, 10: 1900, 11: 2200 };       // these trips have more to see: the dive, the way to the market and back out
 let gliding = 0;
 // speed: how fast the page is already moving (pixels per ms), so letting go of a swipe carries on instead of stopping and starting again
 function glide(to, ms, speed = 0) {
