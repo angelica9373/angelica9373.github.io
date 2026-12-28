@@ -91,7 +91,7 @@ function onScroll() {
   });
   // which shape the fish swim into
   const inView = (id, f = 0.5) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < innerHeight * f && r.bottom > innerHeight * (1 - f); };
-  const shape = inView("contact", 0.6) ? "mail" : inView("tools") ? "robot" : inView("p-comp") ? "pin" : inView("projects") ? "arrow" : inView("experience") ? "bars" : null;
+  const shape = inView("contact", 0.6) ? "mail" : inView("tools") ? "robot" : inView("p-comp") ? "pin" : inView("projects") ? "arrow" : inView("experience") ? "cart" : null;
   // where it fits: the biggest open patch of water on screen (beside or between the text)
   let spot = null;
   if (shape) {

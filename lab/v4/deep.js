@@ -41,6 +41,7 @@ const SHAPES = {
   arrow: shape(["   #   ", "  ###  ", " # # # ", "#  #  #", "   #   ", "   #   "]),
   pin: shape(["  ###  ", " #   # ", " # # # ", " #   # ", "  # #  ", "   #   "]),
   robot: shape(["   #   ", "#######", "# # # #", "#     #", "# ### #", "#######"]),
+  cart: shape(["##       ", " ####### ", " #  #  # ", " ######  ", "  #  #   "]),
   mail: shape(["#######", "##   ##", "# # # #", "#  #  #", "#######"]),
 };
 
@@ -444,7 +445,7 @@ const QUAD_FRAG = /* glsl */ `
       vec4 fsh = texelFetch(uFish, ivec2(cell), 0);
       float fk = floor(fsh.b * 255.0 + 0.5);
       vec3 fc = fk > 250.0 ? cAqua : fk > 225.0 ? cMint : fk > 205.0 ? mix(cCoral, cGold, 0.35) : fk > 185.0 ? cGold : fk > 165.0 ? mix(cViolet, cBone, 0.3) : cBone;
-      if (fsh.b > 0.5) col += mix(fc * 0.45, fc, fsh.r) * glyph(floor(fsh.g * 255.0 + 0.5), local) * (0.7 + 1.1 * fsh.r) * (0.3 + 0.7 * calm);
+      if (fsh.b > 0.5) col += mix(fc * 0.45, fc, fsh.r) * glyph(floor(fsh.g * 255.0 + 0.5), local) * (0.7 + 1.1 * fsh.r) * calm;
       else if (pm > 0.02) col += pCol * glyph(pIdx, local) * (0.7 + 1.0 * pm);
       else if (sc > 0.02) col += sCol * glyph(sIdx, local) * (0.4 + 0.8 * sc) * calm;
     }
