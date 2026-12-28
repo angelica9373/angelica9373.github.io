@@ -53,6 +53,7 @@ document.addEventListener("click", (e) => {
 let recent = [], lastWheel = 0, lastSize = 0, settle = 0, held = false;
 if (!touch) addEventListener("wheel", (e) => {
   if (e.ctrlKey || e.defaultPrevented) return;
+  const card = e.target.closest?.(".story"); if (card && card.scrollHeight > card.clientHeight + 1) return;      // a long card scrolls by itself
   const now = performance.now(), d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? vh : 1), size = Math.abs(d), quiet = now - lastWheel > 140, harder = size > lastSize * 1.6 + 12; lastWheel = now; lastSize = size; clearTimeout(settle); if (!d) return;
   const dir = Math.sign(d);
   if (gliding) { held = true; return e.preventDefault(); }
@@ -68,7 +69,7 @@ if (!touch) addEventListener("wheel", (e) => {
 // ---------- phones: the page follows your finger, then lands on the next one ----------
 let drag = null;
 if (touch) {
-  addEventListener("touchstart", (e) => { drag = null; if (e.touches.length > 1 || gliding || e.target.closest("details[open]")) return; const t = e.touches[0]; drag = { y0: t.clientY, x0: t.clientX, y: t.clientY, at: performance.now(), v: 0, from: scrollY, i: Math.round(chapterAt(scrollY)), mine: null }; }, { passive: true });
+  addEventListener("touchstart", (e) => { drag = null; if (e.touches.length > 1 || gliding || e.target.closest(".story")) return; const t = e.touches[0]; drag = { y0: t.clientY, x0: t.clientX, y: t.clientY, at: performance.now(), v: 0, from: scrollY, i: Math.round(chapterAt(scrollY)), mine: null }; }, { passive: true });
   addEventListener("touchmove", (e) => {
     if (gliding) return e.preventDefault(); if (!drag || e.touches.length > 1) return; const t = e.touches[0], d = drag.y0 - t.clientY, now = performance.now();
     if (drag.mine === null) { if (Math.abs(d) < 1) return; const [a, b] = tops[drag.i]; drag.mine = Math.abs(d) > Math.abs(t.clientX - drag.x0) && (d > 0 ? b - scrollY : scrollY - a) < 4; if (drag.mine) root.classList.add("is-gliding"); }   // tall pages scroll normally until their end
@@ -81,17 +82,29 @@ if (touch) {
   addEventListener("touchend", drop); addEventListener("touchcancel", drop);
 }
 addEventListener("keydown", (e) => {
+  if (e.target.closest?.(".story") && e.target.closest(".story").scrollHeight > e.target.closest(".story").clientHeight + 1) return;
   const dir = { ArrowDown: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (!dir || e.altKey || e.metaKey || e.ctrlKey) return;
-  if (e.key === " " && e.target.closest?.("a, button, summary")) return;
+  if (e.key === " " && e.target.closest?.("a, button")) return;
   const c = chapterAt(scrollY), i = Math.round(c), room = dir > 0 ? tops[i][1] - scrollY : scrollY - tops[i][0]; if (Math.abs(c - i) < 0.001 && room > 3) return;
   e.preventDefault(); if (!gliding && i + dir >= 0 && i + dir < pages.length) nextTo(i, dir);
 });
 
-// ---------- crab stories: one open at a time ----------
-const stories = $$(".faq details"), tags = $$(".tag");
-stories.forEach((d, i) => d.addEventListener("toggle", () => { if (d.open) { stories.forEach((o) => { if (o !== d) o.open = false; }); ocean?.pick(i); } else if (!stories.some((o) => o.open)) ocean?.pick(-1); tags.forEach((t, j) => t.classList.toggle("is-open", stories[j].open)); }));
-const openStory = (i) => { stories[i].open = !stories[i].open; };
-tags.forEach((t, i) => t.addEventListener("click", () => openStory(i)));
+// ---------- crab stories: one card open at a time ----------
+const stories = $$(".story"), asks = $$(".asks button"), FAQ = pages.findIndex((p) => p.id === "questions"); let open = -1;
+function openStory(i) {
+  open = i === open ? -1 : i; ocean?.pick(open); if (open >= 0 && ocean) placeStory(ocean.crabs());
+  stories.forEach((s, j) => { s.classList.toggle("is-open", j === open); if (j === open) s.scrollTop = 0; asks[j].setAttribute("aria-expanded", j === open); });
+}
+asks.forEach((b, i) => b.addEventListener("click", () => { openStory(i); if (open === i) stories[i].focus({ preventScroll: true }); }));
+stories.forEach((s, i) => s.querySelector(".story__close").addEventListener("click", () => { openStory(-1); asks[i].focus({ preventScroll: true }); }));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && open >= 0) { const i = open; openStory(-1); asks[i].focus({ preventScroll: true }); } });
+addEventListener("scroll", () => { if (open >= 0 && Math.abs(target - FAQ) > 0.3) openStory(-1); }, { passive: true });
+// keep the open card in the crab's claws, but always fully on screen
+function placeStory(spots) {
+  const s = stories[open]; if (!s || !spots) return; const w = s.offsetWidth, h = s.offsetHeight, tall = innerWidth / vh < 0.85;
+  const x = tall ? innerWidth / 2 : clamp(((spots[open][0] + 1) / 2) * innerWidth, w / 2 + 20, innerWidth - w / 2 - 20), y = clamp(((1 - spots[open][1]) / 2) * vh, h + 84, vh - 80);
+  s.style.setProperty("--x", `${x.toFixed(1)}px`); s.style.setProperty("--y", `${y.toFixed(1)}px`);
+}
 
 // ---------- the scene ----------
 (async () => {
@@ -104,13 +117,13 @@ tags.forEach((t, i) => t.addEventListener("click", () => openStory(i)));
   const at = (e, f) => f((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
   addEventListener("pointermove", (e) => { at(e, ocean.point); document.body.style.cursor = ocean.crabAt() >= 0 ? "pointer" : ""; }, { passive: true });
   addEventListener("touchmove", (e) => at(e.touches[0], ocean.point), { passive: true });
-  addEventListener("click", (e) => { if (e.target.closest("a, button, summary, details") || getSelection().toString()) return; at(e, ocean.burst); setTimeout(() => { const i = ocean.crabAt(); if (i >= 0) openStory(i); }, 60); });
+  addEventListener("click", (e) => { if (e.target.closest("a, button, .story") || getSelection().toString()) return; at(e, ocean.burst); setTimeout(() => { const i = ocean.crabAt(); if (i >= 0) openStory(i); }, 60); });
 
   ocean.jump(target); let last = performance.now(), n = 0;
   const tick = (now) => {
     requestAnimationFrame(tick);
     ocean.frame((now - last) / 1000, target); last = now;
-    const spots = ocean.crabs(); tags.forEach((t, i) => { t.hidden = !spots; if (spots) t.style.transform = `translate(${clamp(((spots[i][0] + 1) / 2) * innerWidth, t.offsetWidth / 2 + 8, innerWidth - t.offsetWidth / 2 - 8)}px, ${((1 - spots[i][1]) / 2) * innerHeight}px) translate(-50%, -100%)`; });
+    if (open >= 0) placeStory(ocean.crabs());
     if (++n === 2) { canvas.classList.add("is-on"); setTimeout(() => ocean.warmUp(), 900); }
   };
   requestAnimationFrame(tick);

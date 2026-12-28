@@ -167,23 +167,30 @@
     <section class="page" id="questions" tabindex="-1" aria-labelledby="h-faq">
       <div class="col">
         <h2 id="h-faq">Frequently asked</h2>
-        <p class="lead">Tap a crab to hear a story.</p>
-        <div class="faq">
-          <details>
-            <summary>What has been your proudest achievement?</summary>
-            <p>During my first semester as a Supplemental Instructor, I started to question whether I was making a real difference. One of my students came to me feeling overwhelmed. She told me the material made her second-guess everything, and she had lost confidence in herself.</p>
-            <p>As we worked together, I asked her to explain concepts out loud and connect them to new examples. It became clear she actually understood the material. She just needed someone to remind her that she was capable.</p>
-            <p>When she came running to show me her 100 percent on the exam, smiling and thanking me for helping her find her confidence again, my heart swelled. That moment reminded me that our greatest impact doesn't always come from what we teach. Sometimes it's about helping others see what they already have within themselves.</p>
-          </details>
-          <details>
-            <summary>How do you approach learning new tools or topics?</summary>
-            <p>I tackle new topics with genuine curiosity and a sense of urgency. When I notice a gap in my knowledge, I immediately ask myself what I need to know to move forward. I'm very much a learn-by-doing person. Whether it's exploring new software, understanding a different methodology, or stepping into an unfamiliar domain, I research, experiment, and apply what I learn in real time. That hands-on approach is what helps the knowledge stick.</p>
-          </details>
-          <details>
-            <summary>What's a challenge you overcame in a project?</summary>
-            <p>During a time-sensitive externship, I was tasked with completing a data analysis and visualization, but I had zero Python experience. With only 24 hours to deliver, I quickly identified the specific knowledge gaps I needed to fill, focused on learning just the essentials, and taught myself Python on the fly. I managed to complete the analysis and deliver a cohesive report on time, proving to myself that I could learn and apply new skills under pressure.</p>
-          </details>
+        <p class="lead">Three crabs brought the answers. Tap a card to read it.</p>
+        <div class="asks">
+          <button type="button" aria-expanded="false" aria-controls="story-1">What has been your proudest achievement?</button>
+          <button type="button" aria-expanded="false" aria-controls="story-2">How do you approach learning new tools or topics?</button>
+          <button type="button" aria-expanded="false" aria-controls="story-3">What's a challenge you overcame in a project?</button>
         </div>
+        <!-- the cards the crabs hold open -->
+        <article class="story" id="story-1" tabindex="-1" aria-labelledby="q-1">
+          <h3 id="q-1">What has been your proudest achievement?</h3>
+          <p>During my first semester as a Supplemental Instructor, I started to question whether I was making a real difference. One of my students came to me feeling overwhelmed. She told me the material made her second-guess everything, and she had lost confidence in herself.</p>
+          <p>As we worked together, I asked her to explain concepts out loud and connect them to new examples. It became clear she actually understood the material. She just needed someone to remind her that she was capable.</p>
+          <p>When she came running to show me her 100 percent on the exam, smiling and thanking me for helping her find her confidence again, my heart swelled. That moment reminded me that our greatest impact doesn't always come from what we teach. Sometimes it's about helping others see what they already have within themselves.</p>
+          <button class="story__close" type="button">Close</button>
+        </article>
+        <article class="story" id="story-2" tabindex="-1" aria-labelledby="q-2">
+          <h3 id="q-2">How do you approach learning new tools or topics?</h3>
+          <p>I tackle new topics with genuine curiosity and a sense of urgency. When I notice a gap in my knowledge, I immediately ask myself what I need to know to move forward. I'm very much a learn-by-doing person. Whether it's exploring new software, understanding a different methodology, or stepping into an unfamiliar domain, I research, experiment, and apply what I learn in real time. That hands-on approach is what helps the knowledge stick.</p>
+          <button class="story__close" type="button">Close</button>
+        </article>
+        <article class="story" id="story-3" tabindex="-1" aria-labelledby="q-3">
+          <h3 id="q-3">What's a challenge you overcame in a project?</h3>
+          <p>During a time-sensitive externship, I was tasked with completing a data analysis and visualization, but I had zero Python experience. With only 24 hours to deliver, I quickly identified the specific knowledge gaps I needed to fill, focused on learning just the essentials, and taught myself Python on the fly. I managed to complete the analysis and deliver a cohesive report on time, proving to myself that I could learn and apply new skills under pressure.</p>
+          <button class="story__close" type="button">Close</button>
+        </article>
       </div>
     </section>
 
@@ -200,13 +207,6 @@
       </div>
     </section>
   </main>
-
-  <!-- little signs above the crabs; the same questions are in the list, so these are skipped by screen readers -->
-  <div class="tags" aria-hidden="true">
-    <button class="tag" type="button" tabindex="-1" hidden>Proudest achievement?</button>
-    <button class="tag" type="button" tabindex="-1" hidden>Learning new tools?</button>
-    <button class="tag" type="button" tabindex="-1" hidden>A challenge I overcame?</button>
-  </div>
 
   <nav class="trail" aria-label="The journey">
     <a href="#top" data-from="0">Surface</a><a href="#about" data-from="1">Open ocean</a><a href="#experience" data-from="2">Reef</a><a href="#catch" data-from="4">The catch</a><a href="#projects" data-from="5">Grocery store</a><a href="#tools" data-from="10">Seafood counter</a><a href="#questions" data-from="11">Ocean floor</a>

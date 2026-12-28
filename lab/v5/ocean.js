@@ -8,38 +8,39 @@ import { PERIOD, SUN, SKY_SUN, WATERISH, SKY, STORE, shared, WATER, causticTextu
 import { heroGeometry, smallGeometry, fishMaterial } from "./fish.js";
 import { buildReef, height, mound, Shape, V } from "./reef.js";
 import { buildSurface, swell } from "./surface.js";
-import { buildCrabs } from "./crab.js";
-import { buildStore, AISLE, COUNTER_X } from "./store.js";
+import { buildCrabs, CARD } from "./crab.js";
+import { buildStore, AISLE, COUNTER_X, SHELF_Z } from "./store.js";
+import { buildDrop } from "./drop.js";
 
 // ---------- camera shots: one per page, blended by scroll ----------
 // y: how deep. dist / around / lift: camera distance, angle around the fish
 // (negative = in front, positive = behind) and height. at / tall: where the
 // fish rests on wide and tall screens (-1 to 1). T: changes for tall screens.
 const SHOTS = [
-  { y: 0.5, dist: 5.4, around: 0.0, lift: 0.13, at: [0.42, -0.16], tall: [0.0, 0.22], blur: 0.75, T: { dist: 5.8 } },         // 0 surface, otter
+  { y: 0.5, dist: 9.4, around: 0.12, lift: 0.13, at: [0.42, -0.16], tall: [0.0, 0.18], blur: 0.75, T: { dist: 12 } },          // 0 surface
   { y: -8.0, dist: 8.8, around: -0.36, lift: -0.06, at: [0.38, 0.04], tall: [-0.05, 0.46], blur: 0.6 },                       // 1 open ocean, About
   { y: -17.0, dist: 8.8, around: 0.24, lift: 0.15, at: [0.38, 0.12], tall: [-0.10, 0.52], blur: 0.35 },                       // 2 reef, experience
   { y: -16.4, dist: 9.4, around: -0.40, lift: 0.20, at: [0.40, 0.10], tall: [-0.02, 0.52], blur: 0.35 },                      // 3 reef, earlier roles
   { y: -8.5, dist: 10.2, around: 0.10, lift: -0.10, at: [0.48, 0.0], tall: [0.18, 0.44], blur: 0.7 },                          // 4 the catch
-  { y: 3.7, dist: 13.0, around: 0.30, lift: 0.10, at: [0.42, -0.24], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },       // 5 to 9 grocery store
-  { y: 3.7, dist: 12.2, around: -0.34, lift: 0.13, at: [0.44, -0.22], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 3.7, dist: 13.4, around: 0.20, lift: 0.20, at: [0.42, -0.20], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 3.7, dist: 12.4, around: -0.22, lift: 0.08, at: [0.44, -0.24], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 3.7, dist: 13.0, around: 0.34, lift: 0.14, at: [0.42, -0.22], tall: [0.0, 0.28], blur: 0.5, T: { dist: 14.5 } },
-  { y: 4.3, dist: 9.8, around: -0.16, lift: 0.24, at: [0.42, -0.12], tall: [0.0, 0.34], blur: 0.6, T: { dist: 12 } },         // 10 seafood counter
+  { y: 3.9, dist: 11.8, around: -0.90, lift: 0.05, at: [0.40, 0.0], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },         // 5 to 9 grocery store
+  { y: 3.9, dist: 11.4, around: -1.10, lift: 0.16, at: [0.42, -0.04], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },
+  { y: 3.9, dist: 11.8, around: -0.84, lift: -0.02, at: [0.40, 0.02], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },
+  { y: 3.9, dist: 11.2, around: -1.16, lift: 0.06, at: [0.42, 0.0], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },
+  { y: 3.9, dist: 11.8, around: -0.95, lift: 0.17, at: [0.40, -0.04], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },
+  { y: 4.3, dist: 9.8, around: -0.20, lift: 0.22, at: [0.42, -0.12], tall: [0.0, 0.34], blur: 0.6, T: { dist: 12 } },         // 10 seafood counter
   { y: -21.0, dist: 9.6, around: 0.0, lift: 0.17, at: [0.40, 0.46], tall: [-0.05, 0.70], blur: 0.3, T: { y: -24.0, lift: 0.42, dist: 10.5 } }, // 11 ocean floor, crabs
   { y: -7.0, dist: 8.2, around: 0.42, lift: -0.30, at: [0.42, 0.10], tall: [0.0, 0.44], blur: 0.5 },                          // 12 home
 ];
 const LAST = SHOTS.length - 1, CATCH = 4, SHOP = 5, COUNTER = 10, FLOOR = 11;
 // between the ocean and the store the camera leaves one place and enters the other
 const LEAVE = { [CATCH]: { y: -1.2, around: 0.25, lift: -0.3 }, [COUNTER]: { y: 6.5, dist: 7.5 } };
-const ENTER = { [SHOP]: { dist: 17, around: 0.95 }, [FLOOR]: { y: -10, lift: -0.1 } };
+const ENTER = { [SHOP]: { dist: 13, around: -1.4 }, [FLOOR]: { y: -10, lift: -0.1 } };
 
 const QUAD = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
 export function createOcean(canvas, { light, reduced }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-  renderer.autoClear = false;
+  renderer.autoClear = false; renderer.setClearColor(0x000000, 0);
   shared.uCaus.value = causticTexture(); shared.uNoise.value = noiseTexture(); shared.uSlope.value = slopeTexture(shared.uNoise.value);
 
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(42, 1, 0.15, 700);
@@ -99,7 +100,7 @@ export function createOcean(canvas, { light, reduced }) {
   const crabs = buildCrabs(); crabs.forEach((c) => scene.add(c.mesh));
   // a sandy clearing in the reef for the crabs
   let clearing = 0; { let best = 1e9; for (let o = 0; o < PERIOD; o += 2) { let v = 0; for (let x = -2; x <= 8; x += 2) for (let z = -1; z <= 4; z += 1.5) v += mound(x - o + PERIOD * 4, z); if (v < best) { best = v; clearing = o; } } }
-  let store = null; const openStore = () => { if (!store) { store = buildStore(light); store.uMirror.value = mirror.texture; resize(); renderer.compile(store.scene, camera); } return store; };
+  let store = null; const openStore = () => { if (!store) { store = buildStore(light, renderer); store.uMirror.value = mirror.texture; resize(); renderer.compile(store.scene, camera); } return store; };
 
   // ---------- small fish: three schools that keep formation and scatter from you ----------
   const SCHOOLS = [
@@ -139,6 +140,7 @@ export function createOcean(canvas, { light, reduced }) {
     fragmentShader: `precision highp float; ${WATER} varying vec3 vP; varying float vR; void main() {
       if (vR < .001) discard; vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard;
       float rim = smoothstep(.55, .98, r), hi = smoothstep(.24, .10, length(q - vec2(-.38, -.42))), lo = smoothstep(.30, .05, length(q - vec2(.36, .46))) * .5;
+      if (uAir > .5) { vec3 n = vec3(q.x, -q.y, sqrt(max(1. - r * r, 0.))); float k = pow(max(dot(n, normalize(vec3(-.4, .6, .6))), 0.), 24.), e = pow(r, 3.); gl_FragColor = vec4(inWater(mix(vec3(.30, .62, .70), vec3(.95, .92, .86), e * .7) + k * 2.2, vP), (.40 + .5 * e + k) * smoothstep(1., .85, r)); return; }
       vec3 c = mix(vec3(.30, .80, .88), vec3(.85, 1., 1.), rim) + hi * 1.6; float a = (rim * .62 + hi + lo * .5 + .07) * smoothstep(1., .93, r);
       gl_FragColor = vec4(inWater(c, vP), min(a, 1.)); }`,
   });
@@ -149,7 +151,7 @@ export function createOcean(canvas, { light, reduced }) {
   const cam2 = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), qs = new T.Scene(); quad.frustumCulled = false; qs.add(quad);
   const rt = (o = {}) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, ...o });
   const main = rt({ depthBuffer: true, samples: light ? 2 : 4 }); main.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
-  const far1 = rt(), far2 = rt(), glow1 = rt(), glow2 = rt(), shafts = rt(), mirror = rt({ depthBuffer: true });
+  const far1 = rt(), far2 = rt(), glow1 = rt(), glow2 = rt(), shafts = rt(), shade1 = rt(), shade2 = rt(), wet1 = rt({ depthBuffer: true }), mirror = rt({ depthBuffer: true });
   const post = (frag, uniforms) => new T.ShaderMaterial({ vertexShader: QUAD, fragmentShader: `precision highp float; varying vec2 vUv; ${frag}`, uniforms, depthTest: false, depthWrite: false });
   const lens = { uFocus: { value: 8 }, uBlur: { value: 1 } }, tex = (t) => ({ value: t.texture });
   const DEPTH = `uniform sampler2D tD; uniform float uFocus, uBlur; float dist(vec2 u) { float z = texture2D(tD, u).r * 2. - 1.; return 2. * .15 * 700. / (700.15 - z * 699.85); }
@@ -157,6 +159,18 @@ export function createOcean(canvas, { light, reduced }) {
   const pFar = post(`uniform sampler2D tA; uniform vec2 uTx; ${DEPTH} void main() { vec4 s = vec4(0.); for (int i = 0; i < 4; i++) { vec2 u = vUv + uTx * (vec2(i & 1, i >> 1) * 2. - 1.); float w = coc(dist(u)) + .002; s += vec4(min(texture2D(tA, u).rgb, vec3(6.)) * w, w); } gl_FragColor = s * .25; }`, { tA: tex(main), tD: { value: main.depthTexture }, uTx: { value: new T.Vector2() }, ...lens });
   const pBlur = post(`uniform sampler2D tA; uniform vec2 uTx; void main() { vec4 s = texture2D(tA, vUv) * .204; s += (texture2D(tA, vUv + uTx * 1.4) + texture2D(tA, vUv - uTx * 1.4)) * .304; s += (texture2D(tA, vUv + uTx * 3.3) + texture2D(tA, vUv - uTx * 3.3)) * .094; gl_FragColor = s; }`, { tA: { value: null }, uTx: { value: new T.Vector2() } });
   const pGlow = post(`uniform sampler2D tA; void main() { vec3 c = min(texture2D(tA, vUv).rgb, vec3(4.)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.75, 1.7, l), 1.); }`, { tA: tex(main) });
+  // soft contact shadows: how boxed in each point is by what is around it
+  const pShade = post(`uniform vec2 uLens; uniform float uSeed; ${DEPTH} vec3 at(vec2 u) { float z = dist(u); return vec3((u * 2. - 1.) * uLens * z, z); }
+    void main() {
+      vec3 p = at(vUv); if (p.z > 60.) { gl_FragColor = vec4(1., p.z, 0., 1.); return; }
+      vec2 e = vec2(1.5) / vec2(textureSize(tD, 0)); vec3 a = at(vUv + vec2(e.x, 0.)) - p, b = p - at(vUv - vec2(e.x, 0.)), c = at(vUv + vec2(0., e.y)) - p, d = p - at(vUv - vec2(0., e.y));
+      vec3 n = normalize(cross(abs(c.z) < abs(d.z) ? c : d, abs(a.z) < abs(b.z) ? a : b)); if (dot(n, p) > 0.) n = -n;
+      float r = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283, s = 0.;
+      for (int i = 0; i < TAPS; i++) { float t = (float(i) + .6) / float(TAPS), g = r + float(i) * 2.4; vec2 o = vec2(cos(g), sin(g)) * t * 1.15 / (p.z * uLens) * .5; vec3 q = at(vUv + o) - p; float l = length(q); s += max(dot(n, q) / (l + .001) - .10, 0.) * smoothstep(1.9, .3, l); }
+      gl_FragColor = vec4(clamp(1. - s * 2.1 / float(TAPS), 0., 1.), p.z, 0., 1.);
+    }`.replaceAll("TAPS", light ? "8" : "14"), { ...lens, tD: { value: main.depthTexture }, uLens: { value: new T.Vector2() } });
+  const pSoft = post(`uniform sampler2D tA; uniform vec2 uTx; void main() { vec4 m = texture2D(tA, vUv); float s = 0., w = 0.; for (int i = 0; i < 16; i++) { vec2 q = texture2D(tA, vUv + uTx * (vec2(i & 3, i >> 2) - 1.5)).rg; float k = exp(-abs(q.g - m.g) * 3. / (.4 + m.g * .06)) + .001; s += q.r * k; w += k; } gl_FragColor = vec4(s / w, m.g, 0., 1.); }`, { tA: tex(shade1), uTx: { value: new T.Vector2() } });
+  const drop = buildDrop(main);
   const pShaft = post(`${WATER} ${DEPTH} uniform mat4 uInv; uniform vec3 uEye; uniform float uSeed;
     void main() {
       vec4 p = uInv * vec4(vUv * 2. - 1., 1., 1.); vec3 d = normalize(p.xyz / p.w - uEye); vec4 f = uInv * vec4(0., 0., 1., 1.); float len = min(dist(vUv) / max(dot(d, normalize(f.xyz / f.w - uEye)), .2), 34.);
@@ -169,21 +183,23 @@ export function createOcean(canvas, { light, reduced }) {
       float ph = .75 + .8 * smoothstep(-.3, .6, d.y);
       gl_FragColor = vec4(vec3(.42, .86, .84) * s * ph * .075, 1.);
     }`, { ...shared, ...lens, tD: { value: main.depthTexture }, uInv: { value: new T.Matrix4() }, uEye: { value: camera.position }, uSeed: { value: 0 } });
-  const pOut = post(`uniform sampler2D tA, tF, tG, tS; uniform float uT, uAsp, uShaft, uWipe, uDry; uniform vec2 uCur; uniform sampler2D uNoise; ${DEPTH}
+  const pOut = post(`uniform sampler2D tA, tF, tG, tS, tO, tW; uniform float uT, uAsp, uShaft, uWipe, uDry, uOcc, uBall; uniform vec2 uCur; uniform sampler2D uNoise; ${DEPTH}
     vec3 film(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
     void main() {
       vec3 c = texture2D(tA, vUv).rgb; vec4 f = texture2D(tF, vUv); c = mix(c, f.rgb / max(f.a, 1e-4), smoothstep(.02, .75, coc(dist(vUv))));
-      c += texture2D(tS, vUv).rgb * uShaft + texture2D(tG, vUv).rgb * .55;
+      vec2 oc = texture2D(tO, vUv).rg; c *= mix(1., mix(oc.r, 1., clamp(dot(c, vec3(.33)) * .35, 0., .7)), uOcc * exp(-oc.g * .028));
+      if (uBall > .5) { vec4 w = texture2D(tW, vUv); c = mix(c, w.rgb, w.a); }
+      c += texture2D(tS, vUv).rgb * uShaft + texture2D(tG, vUv).rgb * mix(.55, .34, uDry * uOcc);
       vec2 q = (vUv - uCur) * vec2(uAsp, 1.); c *= 1. + .22 * exp(-dot(q, q) * 26.) * (1. - uDry * .6);        // the water brightens around your cursor
       if (uWipe > .001) { // a rush of foam between places
         vec2 w = vec2(vUv.x * uAsp, vUv.y); float a = texture2D(uNoise, w * .55 + vec2(0., -uT * .35)).r, b = texture2D(uNoise, w * .9 + vec2(uT * .05, -uT * .6)).b, k = texture2D(uNoise, w * 2.1 - vec2(0., uT * .9)).b;
         float m = smoothstep(1.08 - uWipe * 1.4, 1.36 - uWipe * 1.4, a * .75 + (1. - b) * .25 + .15 * (.5 - abs(vUv.y - .5))); c = mix(c, mix(vec3(.02, .26, .36), vec3(.55, .86, .88), clamp(a * 1.5 - .45 + (1. - k) * .30 - b * .35, 0., 1.)), m); }
-      c = film(c * mix(1.2, 1.0, uDry)); float l = dot(c, vec3(.2, .7, .1)); c = mix(vec3(l), c, 1.16);
+      c = film(c * mix(1.2, uOcc > .5 ? .88 : 1., uDry)); float l = dot(c, vec3(.2, .7, .1)); c = mix(vec3(l), c, mix(1.16, 1.26, uDry * uOcc));
       vec2 v = vUv - .5; c *= 1. - dot(v, v) * .55;
       c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c));
       c += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)) + uT)) - .5) / 160.;
       gl_FragColor = vec4(c, 1.);
-    }`, { tA: tex(main), tF: tex(far1), tG: tex(glow1), tS: tex(shafts), tD: { value: main.depthTexture }, uT: shared.uT, uAsp: { value: 1 }, uShaft: { value: 1 }, uWipe: { value: 0 }, uDry: { value: 0 }, uNoise: shared.uNoise, uCur: { value: new T.Vector2(-9, -9) }, ...lens });
+    }`, { tA: tex(main), tF: tex(far1), tG: tex(glow1), tS: tex(shafts), tO: tex(shade2), tW: tex(wet1), uOcc: { value: 1 }, uBall: { value: 0 }, tD: { value: main.depthTexture }, uT: shared.uT, uAsp: { value: 1 }, uShaft: { value: 1 }, uWipe: { value: 0 }, uDry: { value: 0 }, uNoise: shared.uNoise, uCur: { value: new T.Vector2(-9, -9) }, ...lens });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(qs, cam2); };
   const blur = (a, b, k) => { for (const [s, d, x, y] of [[a, b, k, 0], [b, a, 0, k]]) { pBlur.uniforms.tA.value = s.texture; pBlur.uniforms.uTx.value.set(x / s.width, y / s.height); pass(pBlur, d); } };
 
@@ -194,14 +210,15 @@ export function createOcean(canvas, { light, reduced }) {
     W = innerWidth; H = canvas.clientHeight || innerHeight; tall = W / H < 0.85;
     const pr = Math.min(devicePixelRatio || 1, cap) * quality; renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
     const w = Math.max(2, Math.round(W * pr)), h = Math.max(2, Math.round(H * pr)), q = (t, k) => t.setSize(Math.ceil(w / k), Math.ceil(h / k));
-    main.setSize(w, h); q(far1, 3); q(far2, 3); q(glow1, 6); q(glow2, 6); q(shafts, light ? 4 : 3); q(mirror, 2); store?.uRes.value.set(w, h);
+    main.setSize(w, h); q(far1, 3); q(far2, 3); q(glow1, 6); q(glow2, 6); q(shafts, light ? 4 : 3); q(mirror, 2); q(shade1, 2); q(shade2, 2); wet1.setSize(w, h); pSoft.uniforms.uTx.value.set(2 / w, 2 / h); store?.uRes.value.set(w, h);
     pFar.uniforms.uTx.value.set(0.9 / w, 0.9 / h); pOut.uniforms.uAsp.value = W / H;
-    camera.aspect = W / H; camera.fov = tall ? 52 : 42; camera.updateProjectionMatrix();
+    camera.aspect = W / H; camera.fov = tall ? 52 : 42; camera.updateProjectionMatrix(); { const t = Math.tan((camera.fov * Math.PI) / 360); pShade.uniforms.uLens.value.set(t * camera.aspect, t); }
     speckMat.uniforms.uPx.value = pr * H / 900; bubMat.uniforms.uPx.value = h / (2 * Math.tan((camera.fov * Math.PI) / 360));
   }
 
   // ---------- state ----------
   const cursor = { x: 0, y: 0, on: 0, sx: 0, sy: 0 }, look = new T.Vector3(), tmp = new T.Vector3(), tmp2 = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3(), M = new T.Matrix4(), aim = new T.Vector3(), soft = new T.Vector3(), lastAim = new T.Vector3(), prev = new T.Vector3(), right = new T.Vector3(), top = new T.Vector3();
+  const ball = new T.Vector3(), ballV = new T.Vector3(); let burst = false, lastCart = 0;
   let chapter = 0, time = 0, off = 0, lastChapter = 0, frames = 0, slow = 0, wag = 0, step = 1 / 60, place = -1, fresh = true, wipe = 0, veil = 0, veilTo = 0, waterline = 0, leapT = 3, wet = false, picked = -1, hover = -1, ripT = 0;
   const shot = {}, KEYS = ["y", "dist", "around", "lift", "blur", "ax", "ay"];
   const read = (i, more = {}) => { const s = { ...SHOTS[i], ...(tall ? { dist: SHOTS[i].dist * 1.35, ...SHOTS[i].T } : 0), ...more }, p = tall ? s.tall : s.at; s.ax = p[0]; s.ay = p[1]; return s; };
@@ -240,7 +257,7 @@ export function createOcean(canvas, { light, reduced }) {
 
     const now = inStore ? STORE : camera.position.y > 0.05 ? SKY : WATERISH;
     if (now !== place) {
-      place = now; fresh = true; shared.uAir.value = now; shared.uSun.value.copy(now === SKY ? SKY_SUN : SUN); (now === STORE ? store.scene : scene).add(hero);
+      place = now; fresh = true; shared.uAir.value = now; shared.uSun.value.copy(now === SKY ? SKY_SUN : SUN); (now === STORE ? store.scene : scene).add(hero, bubbles);
       above.group.forEach((o) => { o.visible = now === SKY; }); surface.visible = shoal.visible = dust.visible = now === WATERISH; reef.objs.forEach((o) => { o.visible = now === WATERISH; });
     }
     const cross = Math.exp(-Math.pow((camera.position.y - 0.05) / 0.55, 2)) * (inStore ? 0 : 1), pass45 = Math.max(0, 1 - Math.abs(c - CATCH - 0.5) / 0.2), pass1011 = Math.max(0, 1 - Math.abs(c - COUNTER - 0.5) / 0.2);
@@ -275,20 +292,31 @@ export function createOcean(canvas, { light, reduced }) {
       if (hooked > 0) lure.position.lerp(tmp2.copy(pos).addScaledVector(head, 2.2), hooked);
       side.copy(head); if (fresh) head.copy(tmp); head.lerp(tmp, ease(3.8)).normalize(); effort = 0.78 + vel.length() * 0.11 + Math.abs(dive) * 0.25 + dart * 0.6 + hooked * 0.6;
     } else if (place === SKY) {
-      // now and then the mahi-mahi leaps behind the otter
-      lure.visible = false; leapT += dt; if (leapT > 5.4) leapT = 0; const u = leapT / 1.35, X = tall ? 1.0 : 6.2, Z = -10, at = (q, out) => out.set(X + 2.6 - q * 5.4, -1.5 + 13.2 * q * (1 - q), Z);
-      if (u < 1.05) { at(u, pos); at(u + 0.02, tmp); side.copy(head); head.copy(tmp).sub(pos).normalize(); } else pos.set(0, -30, 0);
-      const isWet = pos.y < swell(pos.x, pos.z, time); if (isWet !== wet && u < 1.05) { above.ripple(pos.x, pos.z); for (let i = 0; i < 40; i++) blow(tmp.set(pos.x + (Math.random() - 0.5) * 0.9, 0.12, pos.z + (Math.random() - 0.5) * 0.5), 0.015 + Math.random() ** 2 * 0.06, 3.6, true); } wet = isWet; effort = 1.3;
+      // cruising with its back out of the water, then a big slow leap against the sun; click to make it jump
+      lure.visible = false; if (fresh) { leapT = reduced ? 9 : 0.12; soft.set(0, 0, 0); head.set(-1, 0, 0); wet = false; } leapT += dt; const rest = smooth(0.42, 0.1, c); if (leapT > (reduced ? 1e9 : 8.5)) leapT = 0;
+      const span = 2.3, u = leapT / span, flying = u < 1, wander = calm * Math.sin(time * 0.45), wantX = flying ? soft.x : lerp(wander * 1.1, (cursor.sx - shot.ax) * half(shot.dist) * camera.aspect * 0.8, k * (tall ? 0.3 : 1)), wantZ = flying ? 0 : calm * Math.sin(time * 0.7) * 0.9;
+      soft.x += clamp(wantX - soft.x, -2.4, 2.4) * ease(1.6); soft.z += (wantZ - soft.z) * ease(1.6); side.copy(head);
+      if (flying) { // time slows down near the top of the arc
+        const q = clamp(u + 0.085 * Math.sin(u * Math.PI * 2)), X = tall ? 2.1 : 2.9, at = (t, out) => out.set(soft.x + X - t * 2 * X, -1.7 + (tall ? 11.4 : 12.6) * t * (1 - t), soft.z + (t - 0.5) * 0.9); at(q, pos); at(q + 0.02, tmp); tmp.sub(pos).normalize(); head.lerp(tmp, u < 0.05 ? 1 : ease(12)).normalize(); roll += Math.sin(u * Math.PI) * dt * 1.2;
+      } else { tmp.set(soft.x - 0.2 * smooth(1, 1.6, u), -0.16 + swell(soft.x, soft.z, time) * 0.8 - (1 - smooth(1, 1.7, u)) * 1.5 - smooth(7.2, 8.4, leapT) * 1.2, soft.z); pos.lerp(tmp, ease(u < 1.05 ? 40 : 5)); tmp.set(-1, Math.sin(time * 1.5) * 0.05 + 0.03, Math.cos(time * 0.7) * 0.28 * calm).normalize(); head.lerp(tmp, ease(3)).normalize(); }
+      const isWet = pos.y < 0.05; if (isWet !== wet && !fresh && leapT < span + 0.4) { above.ripple(pos.x, pos.z); setTimeout(() => above.ripple(pos.x - 0.3, pos.z), 160); for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, v = 0.6 + Math.random() * 1.6; blow(tmp.set(pos.x + (Math.random() - 0.5) * 1.6, 0.1, pos.z + (Math.random() - 0.5) * 0.5), 0.012 + Math.random() ** 3 * 0.085, 1, true); bub[nextB].v.set(Math.cos(a) * v - 0.5, 2.2 + Math.random() * 3.6, Math.sin(a) * v); } } wet = isWet;
+      if (flying && pos.y > 0.4 && Math.random() < dt * 60) { tmp.copy(pos).addScaledVector(head, -2.4 + Math.random() * 2.4); blow(tmp, 0.01 + Math.random() * 0.03, 0.7, true); }   // water streaming off
+      if (!flying && Math.random() < dt * 16) { tmp.copy(pos).addScaledVector(head, 1.7); tmp.y = 0.12; blow(tmp, 0.01 + Math.random() * 0.022, 1.3, true); }
+      above.uFish.value = [pos.x, pos.z, smooth(0.7, -0.1, pos.y) * smooth(-1.6, -0.5, pos.y) * rest, Math.atan2(-head.z, -head.x)]; effort = flying ? 1.05 : 0.95; flow = flying ? 0.75 : 1;
     } else {
-      // riding on ice through the store, then a jump to the counter, then away
-      lure.visible = false; side.copy(head); flow = 0.42; const flop = Math.max(0, Math.sin(time * 0.9)) ** 8 * calm, out = smooth(COUNTER + 0.06, COUNTER + 0.5, c), cy = 4.02 + flop * 0.12 + dart * 0.5;
-      pos.set(lerp(cartX - 0.1, COUNTER_X - 0.1, jump), lerp(cy, store.bed(0.35) + 0.42 + flop * 0.12 + dart * 0.5, jump) + Math.sin(jump * Math.PI) * 3.4, lerp(0, 0.35, jump)); pos.x -= out * 2.5; pos.y += out * 7.5; pos.z += out * 3;
-      head.set(-1, Math.sin(time * 2.2) * 0.03 + Math.cos(Math.min(jump, 1) * Math.PI) * Math.sin(jump * Math.PI) * 0.7 + out * 1.5 + dart * Math.sin(time * 16) * 0.2, 0.12 + Math.sin(time * 1.1) * 0.05 + out * 0.5).normalize();
-      effort = 0.34 + flop * 0.9 + Math.sin(jump * Math.PI) * 1.1 + out * 1.2 + dart * 0.9; flow = 0.42 + flop + jump * (1 - jump) * 3 + out + dart;
-      store.cart.position.x = cartX; store.cart.rotation.z = clamp(dive, -1.5, 1.5) * -0.012; store.uCart.value.set(cartX, 0, 0);
+      // swimming through the store in a floating ball of seawater; at the counter it bursts, and the fish lands on ice
+      lure.visible = false; side.copy(head); const out = smooth(COUNTER + 0.06, COUNTER + 0.5, c), sway = Math.sin(time * 0.85) * calm, float = calm * Math.sin(time * 0.9) * 0.14, follow = k * (1 - jump);
+      aim.set(cartX, 3.95 + float, sway * 0.5); if (follow > 0) { onPlane(clamp(cursor.x, tall ? -0.4 : 0.14, 0.72), clamp(cursor.y, tall ? 0.1 : -0.4, 0.45), tmp).sub(aim); aim.addScaledVector(tmp, 0.45 * follow); }
+      if (fresh) { soft.copy(aim); ball.copy(aim); ballV.set(0, 0, 0); } soft.lerp(aim, ease(3.5)); ball.x += cartX - lastCart; soft.x += cartX - lastCart; ballV.addScaledVector(tmp.copy(soft).sub(ball), 14 * dt).multiplyScalar(Math.exp(-dt * 3.2)); ball.addScaledVector(ballV, dt);
+      const fall = smooth(0.45, 1, jump), rest = store.bed(0.35) + 0.40; if (jump > 0.45 !== burst) { burst = !burst; if (burst && !fresh) for (let i = 0; i < 110; i++) { tmp.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); blow(tmp2.copy(pos).addScaledVector(tmp, 2.2), 0.02 + Math.random() ** 2 * 0.12, 3.4, true); bub[nextB].v.addScaledVector(tmp, 2.4); } }
+      const flop = Math.max(0, Math.sin(time * 0.9)) ** 8 * calm * jump;
+      tmp.set(COUNTER_X - 0.1, rest + flop * 0.12 + dart * 0.5 * jump, 0.35); pos.copy(ball).lerp(tmp, jump); pos.y = lerp(ball.y, tmp.y, fall) + Math.sin(jump * Math.PI) * 2.2; pos.x -= out * 2.5; pos.y += out * 7.5; pos.z += out * 3;
+      const air = 1 - fall; tmp.copy(right).multiplyScalar(-1).addScaledVector(tmp2.copy(camera.position).sub(ball).setY(0).normalize(), 0.42 + 0.34 * Math.sin(time * 0.6) * calm).normalize().lerp(tmp2.set(-1, 0, 0), jump); tmp.set(tmp.x, Math.sin(time * 1.1) * 0.07 * air + Math.cos(jump * Math.PI) * Math.sin(jump * Math.PI) * 0.7 + out * 1.5 + dart * Math.sin(time * 16) * 0.2 * jump, tmp.z + 0.12 * fall + out * 0.5).normalize(); if (fresh) head.copy(tmp); head.lerp(tmp, ease(6)).normalize();
+      effort = lerp(0.72 + Math.min(ballV.length() + Math.abs(dive) * 1.5, 3) * 0.16 + dart * 0.7, 0.32 + flop * 0.9 + dart * 0.9, fall) + Math.sin(jump * Math.PI) * 0.9 + out * 1.2; flow = lerp(1, 0.4 + flop + dart, fall) + out;
+      drop.update(time, burst ? ball : pos, ballV, burst ? 0 : 1, dart, az); store.uDrop.value = [pos.x, 0, pos.z, burst ? 0 : 1]; heroMat.uniforms.uAir.value = burst ? STORE : WATERISH;
       // goods react to the cursor
-      tmp.set(cursor.sx, cursor.sy, 0.5).unproject(camera).sub(camera.position).normalize(); const d = (store.SHELF_Z - camera.position.z) / tmp.z; tmp.multiplyScalar(d).add(camera.position); store.uPick.value.set(tmp.x, tmp.y, d > 0 ? k * calm : 0);
-    }
+      tmp.set(cursor.sx, cursor.sy, 0.5).unproject(camera).sub(camera.position).normalize(); const d = ((tmp.z < 0 ? -SHELF_Z : SHELF_Z) - camera.position.z) / tmp.z; tmp.multiplyScalar(d).add(camera.position); store.uPick.value.set(tmp.x, tmp.y, tmp.z); if (!(d > 0 && k * calm > 0.3)) store.uPick.value.y = -99;
+    } lastCart = cartX; if (place !== STORE) { heroMat.uniforms.uAir.value = place; burst = false; }
     const yaw = clamp((side.z * head.x - side.x * head.z) / dt, -4, 4);
     turn += (clamp(yaw * 0.40, -0.9, 0.9) - turn) * ease(4.5); roll += (clamp(yaw * 0.17, -0.45, 0.45) - roll) * ease(3.5);
     wag += (clamp(effort, 0.3, 1.8) - wag) * ease(4); phase += dt * (1.7 + wag * 3.9) * flow * (reduced ? 0.5 : 1);
@@ -298,7 +326,6 @@ export function createOcean(canvas, { light, reduced }) {
     if (place === SKY) {
       tmp.set(cursor.x, cursor.y, 0.5).unproject(camera).sub(camera.position).normalize(); const d = -camera.position.y / tmp.y; ripT -= dt;
       if (cursor.on > 0.95 && d > 0 && d < 40 && ripT < 0) { tmp.multiplyScalar(d).add(camera.position); if (tmp.distanceTo(lastAim) > 0.25) { above.ripple(tmp.x, tmp.z); lastAim.copy(tmp); ripT = 0.13; } }
-      above.update(dt, time, (cursor.sx - shot.ax * k) * 1.2, (cursor.sy - shot.ay * k) * 1.2, smooth(0.42, 0.1, c));
     }
     if (place === WATERISH) {
       onPlane(cursor.x, cursor.y, tmp2); const touch = cursor.on > 0.6;
@@ -320,16 +347,21 @@ export function createOcean(canvas, { light, reduced }) {
       shoal.instanceMatrix.needsUpdate = true; swim.needsUpdate = true;
     }
 
-    // ---------- crabs walk in from the side ----------
-    const crabby = place === WATERISH && c > COUNTER + 0.55; hover = -1;
+    // ---------- two crabs are waiting with their cards, the third walks in ----------
+    const crabby = place === WATERISH && c > COUNTER + 0.55, blobs = shared.uBlob.value; hover = -1;
     crabs.forEach((b, i) => {
-      b.mesh.visible = crabby; if (!crabby) { b.x = 9 + i * 1.6; return; }
-      const z = tall ? [1.2, 0.2, 1.3][i] : [1.9, 0.0, 2.1][i], wide = half(shot.dist - z) * camera.aspect, home = look.x + (tall ? [-0.62, 0.0, 0.62] : [0.06, 0.36, 0.64])[i] * wide + Math.sin(time * 0.35 + i * 2) * 0.22, d = (c > LAST - 0.6 ? home + 12 : home) - b.x, v = clamp(d * 1.6, -3.4, 3.4);
-      b.x += v * dt; const s = tall ? 0.6 : 1.0, y = height(b.x - off, z); b.mesh.position.set(b.x, y, z); b.mesh.scale.set(s, s, s); b.mesh.rotation.set(0, clamp((camera.position.x - b.x) * 0.05, -0.4, 0.4) + Math.sin(time * 0.5 + i) * 0.1, (height(b.x + 0.5 - off, z) - height(b.x - 0.5 - off, z)) * 0.8);
-      tmp.set(b.x, y + 0.45 * s, z).project(camera); b.sx = tmp.x; b.sy = tmp.y; tmp.set(b.x, y + 1.25 * s, z).project(camera); b.lx = tmp.x; b.ly = tmp.y;
-      const near = cursor.on > 0.5 && Math.abs(cursor.x - b.sx) * camera.aspect < 0.2 && Math.abs(cursor.y - b.sy) < 0.17; if (near) hover = i;
-      b.u.uStep.value += Math.abs(v) * dt * 7 + dt * 0.3; b.u.uWalk.value += (clamp(Math.abs(v) * 1.2, 0, 1) - b.u.uWalk.value) * ease(6); b.wave += ((near || picked === i ? 1 : 0) - b.wave) * ease(8); b.u.uWave.value = b.wave; b.u.uGlow.value = b.wave;
+      const z = tall ? [1.5, 0.1, 1.7][i] : [1.9, -0.5, 2.2][i], wide = half(shot.dist - z) * camera.aspect, home = look.x + (tall ? [-0.60, 0.02, 0.60] : [0.02, 0.36, 0.71])[i] * wide + Math.sin(time * 0.35 + i * 2) * 0.08, away = look.x + wide + 1.8;
+      b.mesh.visible = crabby; if (!crabby) { b.x = i < 2 ? home : away; blobs[i * 4 + 3] = 0; return; }
+      const goal = c > LAST - 0.6 ? home + 12 : i === 2 && c < FLOOR - 0.12 ? away : home; if (fresh) b.x = i < 2 ? home : away; if (i === 2 && b.x > away + 2) b.x = away;
+      const d = goal - b.x, v = clamp(d * 1.5, -2.3, 2.3); b.x += v * dt;
+      const s = tall ? 0.62 : 1.0, y = height(b.x - off, z), busy = clamp(Math.abs(v), 0, 1); b.mesh.position.set(b.x, y, z); b.mesh.scale.set(s, s, s); b.mesh.rotation.set(0, clamp((camera.position.x - b.x) * 0.07, -0.4, 0.4) + Math.sin(time * 0.5 + i) * 0.05, (height(b.x + 0.5 - off, z) - height(b.x - 0.5 - off, z)) * 0.8);
+      blobs.set([b.x, z, 1.05 * s, 0.75], i * 4);
+      b.show += ((picked === i ? 0 : 1) - b.show) * ease(12); b.paper.scale.set(b.show, b.show, 1); b.paper.visible = b.show > 0.02; b.paper.rotation.z = Math.sin(time * 1.4 + i * 2) * 0.025 + busy * Math.sin(b.u.uStep.value) * 0.05; b.paper.position.y = CARD.y + Math.sin(b.u.uStep.value * 2) * 0.025 * busy;
+      tmp.set(b.x, y + 1.15 * s, z + 0.37 * s); const far = tmp.distanceTo(camera.position), hy = s / half(far); tmp.project(camera); b.sx = tmp.x; b.sy = tmp.y; tmp.set(b.x, y + (CARD.y + 0.05) * s, z + 0.37 * s).project(camera); b.lx = tmp.x; b.ly = tmp.y;
+      const near = cursor.on > 0.2 && Math.abs(cursor.x - b.sx) * camera.aspect < hy * 0.9 && Math.abs(cursor.y - b.sy) < hy * 1.08; if (near) hover = i;
+      b.u.uStep.value += Math.abs(v) * dt * 7 + dt * 0.3; b.u.uWalk.value += (busy - b.u.uWalk.value) * ease(6); b.wave += ((near || picked === i ? 1 : 0) - b.wave) * ease(8); b.u.uWave.value = b.wave; b.u.uGlow.value = b.wave;
     });
+    { const y = height(pos.x - off, pos.z), up2 = pos.y - y; blobs.set([pos.x + 0.54 * up2, pos.z - 0.41 * up2, 1.5 + up2 * 0.12, place === WATERISH ? 0.6 * smooth(9, 2, up2) : 0], 12); }
 
     // ---------- bubbles under water, drops above it ----------
     if (place === WATERISH) {
@@ -339,21 +371,23 @@ export function createOcean(canvas, { light, reduced }) {
       if (Math.random() < dt * (0.5 + dart * 26 + hooked * 14)) { tmp.copy(pos).addScaledVector(head, 2.0); tmp.y -= 0.15; blow(tmp, 0.012 + Math.random() * 0.04, 0.6); }
     }
     bub.forEach((b, i) => {
-      b.t += dt; const live = b.t < b.life && (b.drop ? b.p.y > -0.2 : b.p.y < -0.1) && place !== STORE;
+      b.t += dt; const live = b.t < b.life && (b.drop ? b.p.y > -0.2 : b.p.y < -0.1);
       if (live && b.drop) { b.v.y -= 7 * dt; b.p.addScaledVector(b.v, dt); }
       else if (live) { b.v.y += (1.5 - b.v.y) * dt * 1.6; b.v.x += (speed * 0.35 - b.v.x) * dt; b.v.z *= Math.exp(-dt * 2); b.p.addScaledVector(b.v, dt); b.p.x += Math.sin(b.t * 7 + i) * dt * 0.18; }
-      const g = live && b.drop === (place === SKY) ? b.r * smooth(0, 0.12, b.t) * smooth(b.life, b.life - 0.25, b.t) : 0; bP.array.set([b.p.x, b.p.y, b.p.z, g], i * 4);
+      const g = live && b.drop === (place !== WATERISH) ? b.r * smooth(0, 0.12, b.t) * smooth(b.life, b.life - 0.25, b.t) : 0; bP.array.set([b.p.x, b.p.y, b.p.z, g], i * 4);
     });
     bP.needsUpdate = true;
 
     lens.uFocus.value = place === SKY ? shot.dist : camera.position.distanceTo(pos); if (c > FLOOR - 0.5 && c < FLOOR + 0.5) lens.uFocus.value = shot.dist - 0.8; lens.uBlur.value = shot.blur;
-    const O = pOut.uniforms; O.uCur.value.set(cursor.on > 0.1 ? cursor.x * 0.5 + 0.5 : -9, cursor.y * 0.5 + 0.5); O.uShaft.value = place === WATERISH ? 1 : 0; O.uDry.value = place === WATERISH ? 0 : 1; O.uWipe.value = clamp((wipe - 0.08) / 0.92); fresh = false;
+    const O = pOut.uniforms; O.uCur.value.set(cursor.on > 0.1 ? cursor.x * 0.5 + 0.5 : -9, cursor.y * 0.5 + 0.5); O.uShaft.value = place === WATERISH ? 1 : 0; O.uDry.value = place === WATERISH ? 0 : 1; O.uOcc.value = place === SKY ? 0 : 1; O.uBall.value = place === STORE && !burst ? 1 : 0; O.uWipe.value = clamp((wipe - 0.08) / 0.92); fresh = false;
   }
 
   function draw() {
     const world = place === STORE ? store.scene : scene;
-    if (place === STORE) { shared.uFlip.value = -1; store.floor.visible = false; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(world, camera); shared.uFlip.value = 1; store.floor.visible = true; }
+    if (place === STORE) { store.cull(camera.position.x, 24); shared.uFlip.value = -1; store.floor.visible = false; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(world, camera); shared.uFlip.value = 1; store.floor.visible = true; store.cull(camera.position.x, light ? 46 : 64); }
     renderer.setRenderTarget(main); renderer.clear(); renderer.render(world, camera);
+    if (place !== SKY) { pass(pShade, shade1); pass(pSoft, shade2); }
+    if (place === STORE && !burst) { shared.uFlip.value = 1; drop.uniforms.uRes.value.set(main.width, main.height); renderer.setRenderTarget(wet1); renderer.clear(); renderer.render(drop.scene, camera); }
     pass(pFar, far1); blur(far1, far2, 1.5); blur(far1, far2, 1);
     pass(pGlow, glow1); blur(glow1, glow2, 1); blur(glow1, glow2, 2);
     if (place === WATERISH) { pShaft.uniforms.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); pShaft.uniforms.uSeed.value = (time * 7.13) % 1; pass(pShaft, shafts); blur(shafts, far2, 0.8); }
@@ -369,12 +403,12 @@ export function createOcean(canvas, { light, reduced }) {
       update(Math.min(dt, 0.05), target); draw();
     },
     point(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; },
-    burst(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; dart = 1; if (place === SKY) above.startle(); if (place === WATERISH) { onPlane(x, y, aim); for (let i = 0; i < 26; i++) blow(aim, 0.015 + Math.random() ** 2 * 0.1, 3.2); } },
+    burst(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; dart = 1; if (place === SKY && leapT > 2.6 && !reduced) leapT = 0; if (place === WATERISH) { onPlane(x, y, aim); for (let i = 0; i < 26; i++) blow(aim, 0.015 + Math.random() ** 2 * 0.1, 3.2); } },
     // foam covers the screen while the page jumps far away
     veil(on) { veilTo = on ? 1 : 0; },
     jump(to) { chapter = lastChapter = to; fresh = true; },
     warmUp: openStore,
-    // the crabs: where their labels go, which one is under the cursor, which story is open
+    // the crabs: where they hold their cards, which one is under the cursor, which story is open
     crabs: () => (place === WATERISH && chapter > FLOOR - 0.4 && chapter < FLOOR + 0.3 ? crabs.map((b) => [b.lx, b.ly]) : null),
     crabAt: () => hover,
     pick(i) { picked = i; },

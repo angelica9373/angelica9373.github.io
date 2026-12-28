@@ -25,6 +25,9 @@ const FRAG = /* glsl */`
     return texture2D(uNoise, p.zy) * w.x + texture2D(uNoise, p.xz) * w.y + texture2D(uNoise, p.xy) * w.z;
   }
   uniform sampler2D uSlope;
+  #if KIND == 0
+    uniform vec4 uBlob[4]; uniform sampler2D uCast;
+  #endif
   // slope of that noise in 3D: xyz for the soft part (a) or the round cells (b)
   void slopes(vec3 p, vec3 n, out vec3 a, out vec3 b) {
     vec3 w = pow(abs(n), vec3(3.)); w /= w.x + w.y + w.z;
@@ -64,10 +67,17 @@ const FRAG = /* glsl */`
     #elif KIND == 6 // soft coral and sea grass
       alb = mix(vTint * .35, vTint * 1.25, vA); thin = .8; ao = mix(.3, 1., vA);
     #endif
+    #if KIND != 0
+      alb = max(mix(vec3(dot(alb, vec3(.3, .5, .2))), alb, 1.32), 0.);
+    #endif
     vec3 v = normalize(cameraPosition - vP); float dl = dot(n, uSun), c = caustics(vP, .8), d = down(vP);
     float sun = max(dl, 0.) * (1. - thin * .4) + thin * (.18 + .5 * max(-dl, 0.));
     vec3 amb = mix(vec3(.05, .09, .11), vec3(.17, .33, .39), n.y * .5 + .5);
-    vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.40 + c * 1.9)) * d * 1.25;
+    #if KIND == 0
+      vec2 gr = texture2D(uCast, vec2(vO.x / PERIOD_, (vO.z - Z0_) / (Z1_ - Z0_))).rg; sun *= 1. - gr.r; ao *= 1. - gr.g;
+      for (int i = 0; i < 4; i++) { vec2 q = (vP.xz - uBlob[i].xy) / uBlob[i].z; float k = exp(-dot(q, q) * 1.6) * uBlob[i].w; sun *= 1. - k; ao *= 1. - k * .55; }
+    #endif
+    vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.44 + c * 2.1)) * d * 1.32;
     col += waterColor(vec3(0., .6, 0.), cameraPosition.y) * pow(1. - max(dot(n, v), 0.), 3.) * wet * ao;
     gl_FragColor = vec4(inWater(col, vP), 1.);
   }`;
@@ -196,7 +206,9 @@ const PALETTE = {
 };
 export function buildReef(light) {
   const objs = [], ground = [];
-  const material = (kind, sway = 0, extra = {}) => new T.ShaderMaterial({ vertexShader: kind ? PROP_VERT : GROUND_VERT, fragmentShader: FRAG, defines: { KIND: kind }, side: kind ? T.DoubleSide : 0, uniforms: { ...shared, uSway: { value: sway }, ...extra } });
+  const cast = document.createElement("canvas"), cw = (cast.width = light ? 1024 : 2048), ch = (cast.height = light ? 512 : 1024), pen = cast.getContext("2d"), uCast = { value: new T.CanvasTexture(cast) }; pen.fillStyle = "#000"; pen.fillRect(0, 0, cw, ch); pen.globalCompositeOperation = "lighten";
+  uCast.value.wrapS = T.RepeatWrapping; uCast.value.flipY = false; uCast.value.minFilter = T.LinearFilter;
+  const material = (kind, sway = 0, extra = {}) => new T.ShaderMaterial({ vertexShader: kind ? PROP_VERT : GROUND_VERT, fragmentShader: FRAG, defines: { KIND: kind, PERIOD_: PERIOD.toFixed(1), Z0_: "(-62.)", Z1_: "26." }, side: kind ? T.DoubleSide : 0, uniforms: { ...shared, uSway: { value: sway }, uCast, ...extra } });
 
   // ground: one tile, drawn three times in a row
   const nx = light ? 160 : 256, nz = light ? 72 : 112, z0 = -62, z1 = 26, p = [], a = [], idx = [], nrm = [];
@@ -210,8 +222,13 @@ export function buildReef(light) {
   const gm = material(0); for (let k = 0; k < 3; k++) { const m = new T.Mesh(g, gm); ground.push(m); objs.push(m); }
 
   const r = rng(2024), m4 = new T.Matrix4(), rot = new T.Matrix4(), q = (o) => o[(r() * o.length) | 0];
+  // every rock and coral leaves a soft shadow on the sand (red: from the sun, green: where it touches the ground)
+  const drawCast = (x, z, rad, tallness, dense) => {
+    const X = (v) => (v / PERIOD) * cw, Z = (v) => ((v - z0) / (z1 - z0)) * ch, blob = (cx, cz, rx, col) => { for (const o of [-PERIOD, 0, PERIOD]) { if (cx + o < -8 || cx + o > PERIOD + 8) continue; pen.save(); pen.translate(X(cx + o), Z(cz)); pen.scale(X(rx), (rx / (z1 - z0)) * ch); const f = pen.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, col); f.addColorStop(0.55, col); f.addColorStop(1, "#000"); pen.fillStyle = f; pen.fillRect(-1, -1, 2, 2); pen.restore(); } };
+    const a = Math.round(dense * 205); for (let k = 0; k < 3; k++) { const h = (k / 2) * tallness; blob(x + h * 0.54, z - h * 0.41, rad * (1.12 - k * 0.12), `rgb(${a},0,0)`); } blob(x, z, rad * 1.35, `rgb(0,${Math.round(dense * 150)},0)`);
+  };
   // where = how much this kind likes the mounds (1) or the sand (0)
-  const plant = (geo, mat, count, where, size, colors, sink = 0) => {
+  const plant = (geo, mat, count, where, size, colors, sink = 0, cover = [0.5, 1, 0.6]) => {
     count = Math.round(count * (light ? 0.5 : 1));
     const mesh = new T.InstancedMesh(geo, mat, count), col = new Float32Array(count * 3); mesh.frustumCulled = false;
     for (let i = 0; i < count; i++) {
@@ -219,20 +236,21 @@ export function buildReef(light) {
       do { x = r() * PERIOD; z = lerp(-40, 7, Math.pow(r(), 0.75)); } while (tries++ < 40 && (Math.abs(mound(x, z) - where) > 0.42 || N(x, z + 500, 8, geo.id % 7) < 0.4));
       const s = lerp(size[0], size[1], Math.pow(r(), 1.7)) * (z > 2 ? 0.7 : 1);
       rot.makeRotationY(r() * 6.28); m4.makeScale(s * (0.85 + r() * 0.3), s * (0.8 + r() * 0.4), s * (0.85 + r() * 0.3)).premultiply(rot).setPosition(x, height(x, z) - sink * s, z);
-      mesh.setMatrixAt(i, m4); const c = q(colors), v = 0.8 + r() * 0.4; col[i * 3] = c[0] * v; col[i * 3 + 1] = c[1] * v; col[i * 3 + 2] = c[2] * v;
+      drawCast(x, z, cover[0] * s, cover[1] * s, cover[2]); mesh.setMatrixAt(i, m4); const c = q(colors), v = 0.8 + r() * 0.4; col[i * 3] = c[0] * v; col[i * 3 + 1] = c[1] * v; col[i * 3 + 2] = c[2] * v;
     }
     mesh.instanceColor = new T.InstancedBufferAttribute(col, 3); objs.push(mesh);
   };
   const { warm, cool, moss } = PALETTE, any = [...warm, ...cool], rock = material(1), brain = material(2), branch = material(3), fans = material(5, 0.1, { uFan: { value: fanTexture() } }), soft = material(6, 0.22);
-  plant(lump(3, 0.62, 0.8), rock, 90, 0.85, [0.6, 2.6], any, 0.1);
-  plant(lump(31, 0.7, 0.7), rock, 110, 0.4, [0.25, 1.2], any, 0.1);
-  plant(lump(57, 0.12, 0.72), brain, 130, 0.8, [0.3, 1.25], [...moss, warm[1]], 0.05);
-  plant(staghorn(5, 0.9, 3), branch, 130, 0.9, [0.8, 1.9], [...warm, cool[0], cool[1]]);
-  plant(staghorn(9, 1.5, 3), branch, 120, 0.8, [0.6, 1.5], [...warm, cool[2]]);
-  plant(table(4), branch, 90, 0.95, [0.8, 2.3], [moss[1], warm[3], cool[3], cool[0]]);
-  plant(sponge(6), material(4), 110, 0.8, [0.7, 1.7], [cool[2], cool[0], warm[3], warm[2]]);
+  plant(lump(3, 0.62, 0.8), rock, 90, 0.85, [0.6, 2.6], any, 0.24, [1.15, 0.7, 1]);
+  plant(lump(31, 0.7, 0.7), rock, 110, 0.4, [0.25, 1.2], any, 0.24, [1.15, 0.6, 1]);
+  plant(lump(57, 0.12, 0.72), brain, 130, 0.8, [0.3, 1.25], [...moss, warm[1]], 0.05, [1.05, 0.6, 1]);
+  plant(staghorn(5, 0.9, 3), branch, 130, 0.9, [0.8, 1.9], [...warm, cool[0], cool[1]], 0, [0.75, 0.9, 0.6]);
+  plant(staghorn(9, 1.5, 3), branch, 120, 0.8, [0.6, 1.5], [...warm, cool[2]], 0, [0.8, 0.8, 0.55]);
+  plant(table(4), branch, 90, 0.95, [0.8, 2.3], [moss[1], warm[3], cool[3], cool[0]], 0, [1.0, 1.0, 0.85]);
+  plant(sponge(6), material(4), 110, 0.8, [0.7, 1.7], [cool[2], cool[0], warm[3], warm[2]], 0, [0.5, 1.0, 0.8]);
   plant(fan(), fans, 120, 0.9, [0.7, 1.9], [warm[2], cool[2], warm[1], cool[0]]);
   plant(grass(2, 34, 0.028, 0.34), soft, 210, 0.7, [0.5, 1.3], [moss[0], moss[2], warm[2], cool[2]]);
   plant(grass(7, 60, 0.014, 0.5), soft, 150, 0.2, [0.5, 1.2], [moss[0], moss[2]]);
+  uCast.value.needsUpdate = true;
   return { objs, ground };
 }

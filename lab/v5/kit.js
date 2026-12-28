@@ -89,6 +89,7 @@ export function causticTexture(n = 512) {
 // Uniforms every material shares. ocean.js updates them once per frame.
 export const shared = {
   uT: { value: 0 }, uOff: { value: 0 }, uSun: { value: SUN.clone() }, uAir: { value: 0 }, uFlip: { value: 1 }, uCaus: { value: null }, uNoise: { value: null }, uSlope: { value: null },
+  uBlob: { value: new Float32Array(16) },   // soft shadows on the sand under the crabs and the fish: x, z, size, strength
 };
 
 export const WATER = /* glsl */`
@@ -133,7 +134,7 @@ export const WATER = /* glsl */`
     vec3 v = p - cameraPosition; float d = length(v);
     if (uAir > 1.5) return mix(c, vec3(.30, .26, .21), 1. - exp(-pow(d * .0095, 2.)));
     if (uAir > .5) return mix(c, vec3(.62, .42, .30), 1. - exp(-d * .004));
-    c *= exp(-d * vec3(.036, .009, .007));
+    c *= exp(-d * vec3(.028, .008, .006));
     return mix(waterColor(v / d, cameraPosition.y), c, exp(-pow(d * .030, 1.5)));
   }
   float down(vec3 p) { return uAir > .5 ? 1. : exp(p.y * .020); } // sunlight left at this depth
