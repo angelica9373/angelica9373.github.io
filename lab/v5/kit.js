@@ -8,7 +8,7 @@ export const PERIOD = 128;      // the reef repeats every 128 units, so the fish
 export const SURFACE = 0;       // height of the water surface
 export const SUN = new T.Vector3(-0.44, 0.82, 0.34).normalize();
 
-export const SKY_SUN = new T.Vector3(0.34, 0.2, -0.92).normalize(); // low golden sun, for the scene above water
+export const SKY_SUN = new T.Vector3(0.18, 0.165, -0.97).normalize(); // the sun over the sea, low enough to light up the ripples, for the scene above water
 export const WATERISH = 0, SKY = 1;                                 // the two places light can come from
 export const SAND = -22.5;                                          // the flat street of the reef market
 export const LAMP = { every: 8.5, y: SAND + 7.6, z: -1.1 };         // its lanterns: spacing, height, distance from you
@@ -38,6 +38,24 @@ export function slopeTexture(noise) {
   }
   return dataTexture(out, n);
 }
+
+// Wind ripples: 90 small sharp-crested waves, mostly rolling the same way. The tile repeats.
+// R, G: how steep the water is. B, A: the same squared, so ripples too small to see still spread the sunlight.
+export function rippleTexture(n = 512) {
+  const r = rng(31), waves = [], m = n - 1, steep = new Float32Array(n); let power = 0;
+  for (let i = 0; i < 90; i++) {
+    const f = 2.5 * Math.pow(18, r()), a = Math.PI / 2 + (r() + r() + r() - 1.5) * 1.15, kx = Math.round(Math.cos(a) * f), ky = Math.round(Math.sin(a) * f), k = Math.hypot(kx, ky); if (!k) continue;
+    const s = 1 / Math.pow(k, 0.12); waves.push([kx, ky, (r() * n) | 0, (s * kx) / k, (s * ky) / k]); power += s * s;
+  }
+  for (let i = 0; i < n; i++) { const x = (i / n) * Math.PI * 2; steep[i] = Math.cos(x) * Math.exp(1.1 * (Math.sin(x) - 1)); }
+  const g = (0.30 / RIPPLE) / Math.sqrt(power * steep.reduce((v, x) => v + x * x, 0) / n), out = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let x = 0, y = 0; for (let q = 0; q < waves.length; q++) { const w = waves[q], v = steep[(w[0] * i + w[1] * j + w[2]) & m]; x += v * w[3]; y += v * w[4]; }
+    x = clamp(x * g, -1, 1); y = clamp(y * g, -1, 1); const k = (j * n + i) * 4; out[k] = 127.5 + x * 127.5; out[k + 1] = 127.5 + y * 127.5; out[k + 2] = 255 * x * x; out[k + 3] = 255 * y * y;
+  }
+  const t = dataTexture(out, n); t.anisotropy = 12; return t;
+}
+export const RIPPLE = 0.9;      // the steepest slope the tile can hold
 
 function dataTexture(data, n) {
   const t = new T.DataTexture(data, n, n, T.RGBAFormat, T.UnsignedByteType);
@@ -90,7 +108,7 @@ export function causticTexture(n = 512) {
 
 // Uniforms every material shares. ocean.js updates them once per frame.
 export const shared = {
-  uT: { value: 0 }, uOff: { value: 0 }, uSun: { value: SUN.clone() }, uAir: { value: 0 }, uCaus: { value: null }, uNoise: { value: null }, uSlope: { value: null },
+  uT: { value: 0 }, uOff: { value: 0 }, uSun: { value: SUN.clone() }, uAir: { value: 0 }, uCaus: { value: null }, uNoise: { value: null }, uSlope: { value: null }, uRipple: { value: null },
   uMk: { value: [0, 0, 0, 0] },             // the reef market: where it is, 1 while it is there, how dark its street is
   uBlob: { value: new Float32Array(16) },   // soft shadows on the sand under the crabs and the fish: x, z, size, strength
 };
@@ -107,6 +125,12 @@ export const BAKED_FRAG = /* glsl */`
   uniform float uBaked; varying vec3 vGlow; varying vec2 vOpen;
   // the baked light knows the smooth shape; this adds the fine bumps back
   float bumps(vec3 n, vec3 n0, vec3 l) { return clamp(1. + (dot(n, l) - dot(n0, l)) * 1.3, .15, 2.2); }`;
+// Wind ripples: adds their slopes to s and, in v, how rough the water is below what the picture can show.
+export const RIPPLES = /* glsl */`
+  uniform sampler2D uRipple;
+  void ripples(vec2 q, float size, float turn, vec2 drift, float amp, inout vec2 s, inout vec2 v) {
+    float c = cos(turn), k = sin(turn); mat2 m = mat2(c, k, -k, c); vec4 t = texture2D(uRipple, m * q / size + drift * uT / size); vec2 g = (t.rg * 2. - 1.) * ${RIPPLE.toFixed(2)};
+    s += (g * m) * amp; v += max(t.ba * ${(RIPPLE * RIPPLE).toFixed(3)} - g * g, 0.) * amp * amp; }`;
 export const WATER = /* glsl */`
   uniform float uT, uOff, uAir; uniform vec4 uMk; uniform vec3 uSun; uniform sampler2D uCaus, uNoise;
   // colour of open water when you look in direction d
@@ -120,14 +144,15 @@ export const WATER = /* glsl */`
     float s = max(dot(d, uSun), 0.);
     return (c + vec3(.35, .62, .55) * (pow(s, 5.) * .28 + pow(s, 28.) * .5)) * mix(vec3(1.), vec3(.42, .40, .58), uMk.z);
   }
-  // golden hour sky with soft clouds
+  // a bright day: pale haze at the horizon, deep blue overhead, sunlit white clouds
+  float cloud(vec2 q) { return texture2D(uNoise, q).r * .60 + texture2D(uNoise, q * 2.7 + .3).g * .25 + texture2D(uNoise, q * 6.3 + .7).r * .15; }
   vec3 skyColor(vec3 d) {
     float y = max(d.y, 0.), s = max(dot(d, uSun), 0.);
-    vec3 c = mix(vec3(1., .60, .34), vec3(.42, .58, .66), smoothstep(0., .22, y)); c = mix(c, vec3(.045, .22, .42), smoothstep(.12, .75, y));
-    vec2 q = d.xz / (y + .16) * .09 + vec2(uT * .0012, 0.); float n = texture2D(uNoise, q).r * .65 + texture2D(uNoise, q * 2.7 + .3).g * .35;
-    float cl = smoothstep(.50, .74, n) * smoothstep(.02, .16, y) * .8;
-    c = mix(c, mix(vec3(.55, .42, .50), vec3(1.25, .86, .60), pow(s, 2.) * .7 + .3), cl);
-    return c * .62 + vec3(1.3, .60, .22) * (pow(s, 7.) * .30 + pow(s, 90.) * .8) + vec3(5., 3.6, 2.) * smoothstep(.9988, .9994, s);
+    vec3 c = mix(vec3(.24, .50, .66), vec3(.045, .24, .56), smoothstep(0., .22, y)); c = mix(c, vec3(.012, .085, .34), smoothstep(.16, .75, y));
+    // heaped clouds: more of them low down, bright on top, blue-grey underneath
+    vec2 q = vec2(atan(d.x, -d.z) * .62 + uT * .0008, y * 1.15); float n = cloud(q), up = cloud(q + vec2(.004, .030)), cl = smoothstep(.49, .57, n - max(y - .12, 0.) * .32) * smoothstep(.0, .035, y);
+    c = mix(c, mix(vec3(.34, .50, .68), vec3(1.55, 1.62, 1.62), clamp(.62 + (n - up) * 5.5, 0., 1.)) * (.80 + .5 * pow(s, 8.)), cl * mix(.55, .95, smoothstep(.02, .12, y)));
+    return c + vec3(.78, .86, .82) * (pow(s, 16.) * .10 + pow(s, 140.) * .50) + vec3(8., 7.6, 6.6) * smoothstep(.99945, .99962, s);
   }
   vec3 surround(vec3 d) { return uAir < .5 ? waterColor(d, cameraPosition.y) : skyColor(d); }
   // light pattern cast by the surface, moving with the waves
@@ -141,16 +166,11 @@ export const WATER = /* glsl */`
   // red light is lost first, then everything fades into the water colour
   vec3 inWater(vec3 c, vec3 p) {
     vec3 v = p - cameraPosition; float d = length(v);
-    if (uAir > .5) return mix(c, vec3(.62, .42, .30), 1. - exp(-d * .004));
+    if (uAir > .5) return mix(c, vec3(.26, .52, .68), 1. - exp(-d * .004));
     c *= exp(-d * vec3(.028, .008, .006));
     return mix(waterColor(v / d, cameraPosition.y), c, exp(-pow(d * .030, 1.5)));
   }
   float down(vec3 p) { return uAir > .5 ? 1. : exp(p.y * .020) * (1. - .50 * uMk.z); } // sunlight left at this depth
-  // sun glitter: tiny stars that blink on and off, about the same size on screen near and far (d: distance)
-  float sparkle(vec2 q) {
-    vec2 g = floor(q), f = fract(q) - .5; vec4 h = fract(sin(vec4(dot(g, vec2(127.1, 311.7)), dot(g, vec2(269.5, 183.3)), dot(g, vec2(419.2, 371.9)), dot(g, vec2(71.7, 157.3)))) * 43758.5453); f -= (h.xy - .5) * .55; float r = length(f);
-    return (smoothstep(.13, .0, r) + .42 * smoothstep(.030, .0, min(abs(f.x), abs(f.y))) * smoothstep(.34, .0, r)) * pow(.5 + .5 * sin(uT * (1.4 + h.z * 3.2) + h.w * 6.28), 9.); }
-  float glitter(vec2 q, float d, float fine) { float l = log2(max(d, 2.) * .4), i = floor(l), s = fine * exp2(-i); return mix(sparkle(q * s), sparkle(q * s * .5 + 7.3), l - i) + sparkle(q.yx * s * .73 + 3.1) * .7; }
   // 1 on the market's street, 0 out on the reef
   float market(vec2 p) { float x = p.x - uMk.x; return uMk.y * smoothstep(15., 11., x) * smoothstep(-102., -97., x) * smoothstep(-13., -9., p.y) * smoothstep(34., 26., p.y); }
   // warm light from the two nearest lanterns

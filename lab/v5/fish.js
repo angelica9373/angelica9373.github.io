@@ -65,6 +65,7 @@ function buildFish(o) {
       return [X(p.s) + along * 0.8 + (u - 0.5) * chord * 0.45, p.y - along * 0.38 - (u - 0.5) * chord, side * (w + along * 0.52), u, v];
     });
   }
+  if (o.pelvic) for (const side of [-1, 1]) { const p = o.pelvic; b.grid(8, 10, PECTORAL, (u, v) => { const chord = p.chord * (1 - 0.75 * v * v), along = v * p.len; return [X(p.s) + along * 0.92 + (u - 0.5) * chord, p.y - along * 0.36 - (u - 0.5) * chord * 0.3, side * (0.07 + along * 0.16), u, v]; }); }
   const e = o.eye, ez = wid(e.s) * e.out;
   for (const side of [-1, 1]) b.grid(o.fine ? 14 : 5, o.fine ? 20 : 6, EYE, (u, v) => {
     const a = u * Math.PI * 0.5, p = v * Math.PI * 2, r = Math.sin(a) * e.r;
@@ -75,13 +76,13 @@ function buildFish(o) {
 
 export const heroGeometry = () => buildFish({
   fine: true, length: 4.2, nu: 110, nv: 44,
-  top: [[0, -0.1], [0.012, 0.03], [0.035, 0.2], [0.07, 0.37], [0.12, 0.475], [0.2, 0.51], [0.32, 0.49], [0.5, 0.395], [0.7, 0.265], [0.87, 0.145], [0.96, 0.095], [1, 0.1]],
+  top: [[0, -0.1], [0.010, 0.05], [0.030, 0.235], [0.062, 0.40], [0.115, 0.50], [0.2, 0.525], [0.32, 0.49], [0.5, 0.395], [0.7, 0.265], [0.87, 0.145], [0.96, 0.095], [1, 0.1]],
   bottom: [[0, -0.12], [0.015, -0.19], [0.04, -0.25], [0.09, -0.32], [0.18, -0.4], [0.3, -0.42], [0.5, -0.345], [0.7, -0.235], [0.87, -0.13], [0.96, -0.088], [1, -0.09]],
   width: [[0, 0.02], [0.015, 0.07], [0.045, 0.125], [0.1, 0.185], [0.18, 0.228], [0.3, 0.238], [0.5, 0.195], [0.7, 0.125], [0.87, 0.068], [0.96, 0.042], [1, 0.03]],
   dorsal: { span: [0.085, 0.93], h: [[0, 0.02], [0.05, 0.2], [0.13, 0.4], [0.24, 0.46], [0.45, 0.35], [0.7, 0.24], [0.92, 0.16], [1, 0.1]] },
   anal: { span: [0.5, 0.93], h: [[0, 0.02], [0.08, 0.23], [0.2, 0.2], [0.6, 0.13], [1, 0.07]] },
   tail: { len: 0.95, notch: 0.24, spread: 0.72 }, pectoral: { s: 0.215, y: -0.13, len: 0.62, chord: 0.24 },
-  eye: { s: 0.08, y: 0, r: 0.074, out: 0.86 },
+  eye: { s: 0.08, y: 0, r: 0.064, out: 0.88 }, pelvic: { s: 0.225, y: -0.33, len: 0.5, chord: 0.17 },
 });
 
 export const smallGeometry = () => buildFish({
@@ -131,7 +132,7 @@ const LIGHT = /* glsl */`
     float dl = dot(n, uSun), sun = max(dl, 0.) * (1. - thin * .5) * .95 + thin * (.3 + .55 * max(-dl, 0.)) , c = caustics(vP, 1.2), d = down(vP);
     vec3 amb = mix(vec3(.10, .16, .17), vec3(.34, .52, .56), smoothstep(-.8, 1., n.y));
     vec3 col = alb * (amb * .85 + vec3(1., .95, .80) * sun * (.48 + c * 1.7)) * d;
-    if (uAir > .5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(1.2, .62, .25) * pow(1. - max(dot(n, v), 0.), 2.) * .8);   // sunset: light from your side and a warm edge
+    if (uAir > .5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(.95, .90, .74) * pow(1. - max(dot(n, v), 0.), 2.) * .6);   // daylight: light from your side and a sunny edge
     col += alb * lamps(vP, n, thin) + lampShine(vP, reflect(-v, n), gloss) * spec * .5;
     float fr = pow(1. - max(dot(n, v), 0.), 4.);
     col += surround(reflect(-v, n)) * (fr * .75 + .05) * spec;
@@ -150,59 +151,54 @@ const HERO = /* glsl */`
     float alpha = 1., grain = texture2D(uNoise, vL.xy * .9).r, side = sign(vL.z);
     if (vPart < .5) {
       float s = vUv.x, y = vUv.y;
-      // back: electric blue green, flanks: gold, belly: pale
-      float yy = y + (grain - .5) * .35 + s * .12;
-      vec3 back = mix(vec3(.004, .100, .290), vec3(.000, .300, .330), smoothstep(1., .55, yy));
-      vec3 gold = mix(vec3(1., .58, .015), vec3(.90, .66, .03), smoothstep(.0, .55, yy));
-      vec3 belly = vec3(.96, .90, .58);
-      alb = mix(belly, gold, smoothstep(-.92, -.42, yy));
-      alb = mix(alb, vec3(.10, .56, .25), smoothstep(.16, .48, yy));
-      alb = mix(alb, back, smoothstep(.36, .78, yy));
-      // head: greener, with blue washes around the eye
-      float head = smoothstep(.2, .06, s);
-      alb = mix(alb, vec3(.03, .33, .40), head * smoothstep(-.35, .5, y) * .75);
-      alb = mix(alb, vec3(.02, .30, .75), head * smoothstep(.56, .70, texture2D(uNoise, vL.xy * vec2(1.6, 2.4)).g) * .8);
-      // scattered blue speckles
-      vec4 cell = texture2D(uNoise, vL.xy * vec2(.42, .50) + side * .31);
-      float big = smoothstep(.27, .13, cell.b), sm = smoothstep(.25, .12, texture2D(uNoise, vL.yx * .95 + .4).b) * smoothstep(.47, .56, cell.g);
-      float dots = max(big * smoothstep(.40, .52, cell.r), sm * .8) * smoothstep(.10, .24, s);
-      alb = mix(alb, vec3(.0, .20, .72), dots * smoothstep(-1., -.6, y) * .85);
-      // real scales: small rounded plates, each overlapping the next one toward the tail
-      vec2 q = vec2(vL.y * 25., -vL.x * 21.), id = vec2(0.), f = id; float e = .5;
+      // back: deep blue green, flanks: brushed gold, belly: silver. The borders are broken up, never clean lines
+      float mott = texture2D(uNoise, vL.xy * vec2(.55, 1.3) + side * .2).g - .5, yy = y + (grain - .5) * .42 + mott * .30 + s * .14;
+      alb = mix(vec3(.66, .66, .56), vec3(.80, .56, .08), smoothstep(-.98, -.40, yy)); alb = mix(alb, vec3(.50, .50, .06), smoothstep(-.02, .30, yy));
+      alb = mix(alb, vec3(.030, .28, .20), smoothstep(.12, .50, yy)); alb = mix(alb, mix(vec3(.006, .135, .26), vec3(.005, .045, .12), smoothstep(.70, 1.05, yy)), smoothstep(.36, .80, yy));
+      // head: darker and greener, with thin blue washes around the eye
+      float head = smoothstep(.21, .07, s); alb = mix(alb, vec3(.060, .165, .130), head * smoothstep(-.45, .5, y) * .70); alb = mix(alb, vec3(.03, .20, .42), head * smoothstep(.55, .68, texture2D(uNoise, vL.xy * vec2(1.9, 3.4)).g) * .55);
+      // fine speckles, uneven in size and strength
+      vec4 c1 = texture2D(uNoise, vL.xy * vec2(.78, .92) + side * .31), c2 = texture2D(uNoise, vL.yx * vec2(1.7, 1.5) + .4);
+      float dots = max(smoothstep(.24, .10, c1.b) * smoothstep(.46, .60, c1.r), smoothstep(.26, .12, c2.b) * smoothstep(.46, .62, c1.g) * .75) * smoothstep(.10, .24, s) * smoothstep(-1., -.5, y) * smoothstep(.75, .35, yy);
+      alb = mix(alb, vec3(.010, .085, .230), dots * .75);
+      // small scales, each a rounded plate that catches the light its own way
+      vec2 q = vec2(vL.y * 44., -vL.x * 37.), id = vec2(0.), f = id; float e = .5;
       for (int i = 1; i >= 0; i--) { float row = floor(q.y * 2.) + float(i); vec2 k = vec2(floor(q.x + .5 * mod(row, 2.)) + .5 - .5 * mod(row, 2.), row * .5); float d = length(q - k); if (d < .5) { e = d; id = vec2(k.x * 2., row); f = q - k; break; } }
-      float show = smoothstep(.62, .14, max(fwidth(q.x), fwidth(q.y))) * smoothstep(.13, .27, s) * smoothstep(1., .93, s), each = texture2D(uNoise, id * .173 + .07).a - .5;
-      alb *= 1. + (each * .34 - smoothstep(.34, .5, e) * .34) * show;
-      n = normalize(n + vec3(-f.y * .55 + each * .16, f.x * .42, 0.) * show * .62 + (grain - .5) * .05);
-      float lateral = abs(y - .20 + .16 * smoothstep(.45, .18, s)); alb *= 1. - .22 * smoothstep(.030, .010, lateral) * smoothstep(.2, .3, s);
-      // gill cover and mouth
+      float show = smoothstep(.70, .16, max(fwidth(q.x), fwidth(q.y))) * smoothstep(.13, .27, s) * smoothstep(1., .93, s), each = texture2D(uNoise, id * .173 + .07).a - .5;
+      alb *= 1. + (each * .26 - smoothstep(.32, .5, e) * .30) * show;
+      n = normalize(n + vec3(-f.y * .30 + each * .22, f.x * .26, 0.) * show * .7 + vec3(grain - .5, mott, 0.) * .10);
+      float lateral = abs(y - .20 + .16 * smoothstep(.45, .18, s)); alb *= 1. - .28 * smoothstep(.022, .006, lateral) * smoothstep(.2, .3, s);
       // the gill cover is a soft plate that lifts off the body; the jaw and cheek have their own gentle folds
       vec2 gp = (vL.xy - vec2(-1.70, -.05)) * vec2(1., .74); float gr = length(gp) + .012 * sin(vL.y * 11. + .6), open = smoothstep(.42, .25, abs(vL.y + .04)) * step(-1.66, vL.x), lip = smoothstep(.030, .0, abs(gr - .345)) * open;
       alb *= 1. - .50 * smoothstep(.0, .055, gr - .335) * smoothstep(.085, .035, gr - .335) * open; n = normalize(n + vec3(gp.x, gp.y, 0.) * lip * 1.1); alb *= 1. + lip * .12;
       float cheek = smoothstep(.028, .0, abs(length((vL.xy - vec2(-1.80, -.05)) * vec2(1., .8)) - .185)) * smoothstep(-.02, -.12, vL.y); alb *= 1. - cheek * .16;
       float my = -.165 - (vL.x + 2.1) * .24 + .05 * smoothstep(-1.95, -1.86, vL.x) * -1., mouth = smoothstep(.013, .002, abs(vL.y - my)) * smoothstep(-1.85, -1.90, vL.x); alb *= 1. - .80 * mouth; n = normalize(n + vec3(0., 1., 0.) * smoothstep(.045, .010, my - vL.y) * step(vL.y, my) * smoothstep(-1.85, -1.92, vL.x) * .5);
-      alb *= 1. - .45 * smoothstep(.135, .072, length(vL.xy - vec2(-1.772, -.005)));   // eye socket
+      alb *= 1. - .45 * smoothstep(.135, .072, length(vL.xy - vec2(-1.772, -.005)) + .010);   // eye socket
       alb *= mix(.74, 1.08, smoothstep(-1., .1, n.y));
-      col = shade(alb, n, 120., .95, 0.);
+      col = shade(alb, n, 90., .75, 0.);
+      // skin like brushed metal: it takes on the colour of the water around it, and glows where the sun rakes across
+      vec3 metal = mix(vec3(1., .86, .52), vec3(.45, .85, 1.), smoothstep(-.1, .6, yy)), hv = normalize(v + uSun); float glow = pow(max(dot(n, hv), 0.), 14.);
+      col += surround(reflect(-v, n)) * metal * (.22 + .30 * each * show) * smoothstep(-1.1, -.2, y + .3) + metal * glow * (.10 + .30 * caustics(vP, 1.)) * (1. + each * 1.6 * show) * down(vP);
       // pearly sheen that shifts with the angle
       float fr = 1. - max(dot(n, v), 0.);
-      col += (0.5 + 0.5 * cos(6.283 * (fr * 1.1 + s * .7 + vec3(.0, .33, .60)))) * vec3(.10, .26, .32) * pow(fr, 1.6) * (.6 + caustics(vP, 2.));
+      col += (0.5 + 0.5 * cos(6.283 * (fr * 1.1 + s * .7 + vec3(.0, .33, .60)))) * vec3(.06, .15, .18) * pow(fr, 1.8) * (.6 + caustics(vP, 2.));
     } else if (vPart > 3.5 && vPart < 4.5) {
       float r = vUv.x;
-      alb = mix(vec3(.004), mix(vec3(.95, .66, .12), vec3(.30, .28, .05), smoothstep(.6, .9, r)), smoothstep(.50, .56, r));
+      alb = mix(vec3(.004), mix(vec3(.62, .46, .14), vec3(.16, .15, .05), smoothstep(.6, .9, r)), smoothstep(.54, .59, r));
       alb = mix(alb, vec3(.01, .03, .05), smoothstep(.88, .97, r));
       col = shade(alb, n, 420., 1.6, 0.);
       col += smoothstep(.17, .09, length(vec2(r * cos(vUv.y * 6.283) + .20, r * sin(vUv.y * 6.283) - .34))) * vec3(1.3, 1.5, 1.45) * down(vP);
     } else {
       // fins: thin, lit from behind, with visible rays
       float rays, u = vUv.x, t = vUv.y; vec3 a, b;
-      if (vPart < 1.5) { rays = u * 62. ; a = vec3(.0, .10, .55); b = vec3(.02, .52, .88); }
-      else if (vPart < 2.5) { rays = u * 38.; a = vec3(.10, .42, .30); b = vec3(.98, .74, .05); }
-      else if (vPart < 3.5) { rays = u * 13.; a = vec3(.10, .45, .55); b = vec3(.12, .62, .90); }
-      else { rays = u * 26.; a = vec3(.60, .62, .12); b = vec3(.15, .55, .70); }
-      float r = abs(fract(rays) - .5) * 2., line = smoothstep(.45, .95, r);
-      float rim = .95 + .035 * r - .05 * texture2D(uNoise, vec2(rays * .07, .5)).r; alpha = clamp((rim - t) / max(fwidth(t), .001) + .5, 0., 1.); if (alpha < .03) discard;   // soft, slightly worn edge
-      alb = mix(a, b, smoothstep(.0, .95, t)) * (.80 + .34 * line);
-      if (vPart < 1.5) alb = mix(alb, vec3(.0, .05, .30), smoothstep(.26, .16, texture2D(uNoise, vL.xy * vec2(.5, .6)).b) * .6);
+      if (vPart < 1.5) { rays = u * 62. ; a = vec3(.010, .055, .20); b = vec3(.012, .22, .52); }
+      else if (vPart < 2.5) { rays = u * 38.; a = vec3(.10, .20, .11); b = vec3(.72, .56, .08); }
+      else if (vPart < 3.5) { rays = u * 13.; a = vec3(.10, .24, .22); b = vec3(.24, .40, .40); }
+      else { rays = u * 26.; a = vec3(.46, .42, .16); b = vec3(.34, .46, .44); }
+      float r = abs(fract(rays) - .5) * 2., line = smoothstep(.55, 1., r), web = texture2D(uNoise, vec2(rays * .11, t * .8)).r;
+      float rim = .95 + .035 * r - .13 * smoothstep(.42, .75, texture2D(uNoise, vec2(rays * .07, .5)).r); alpha = clamp((rim - t) / max(fwidth(t), .001) + .5, 0., 1.); if (alpha < .03) discard;   // soft, slightly worn edge
+      alb = mix(a, b, smoothstep(.0, .95, t)) * (.62 + .55 * web) * (1. - .42 * line); alpha *= mix(1., .80, smoothstep(.2, .9, t) * (1. - line));   // thin skin between dark rays
+      if (vPart < 1.5) alb = mix(alb, vec3(.03, .30, .52), smoothstep(.55, .72, texture2D(uNoise, vL.xy * vec2(.7, 1.1)).g) * .45);
       n = normalize(n + vec3((fract(rays) - .5) * .5, 0., 0.));
       col = shade(alb, n, 40., .55, 1.); col += alb * alb * vec3(.9, 1.1, 1.) * pow(max(dot(-v, uSun), 0.) * .6 + .28, 1.5) * (1. - line * .55) * smoothstep(.1, .9, t) * down(vP) * .8;   // light glowing through the skin of the fin
     }
@@ -217,11 +213,11 @@ const SMALL = /* glsl */`
   void main() {
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     bool warm = vTint > .5; float t = fract(vTint * 2.), y = vPart < .5 ? vUv.y : 0.;
-    vec3 back = warm ? mix(vec3(.95, .20, .06), vec3(.95, .12, .28), t) : mix(vec3(.01, .16, .55), vec3(.02, .34, .62), t);
-    vec3 belly = warm ? vec3(1., .55, .20) : vec3(.62, .82, .86);
+    vec3 back = warm ? mix(vec3(.62, .16, .07), vec3(.62, .13, .20), t) : mix(vec3(.02, .10, .28), vec3(.03, .20, .36), t);
+    vec3 belly = warm ? vec3(.80, .48, .28) : vec3(.60, .72, .74);
     vec3 alb = mix(belly, back, smoothstep(-.5, .35, y));
-    if (!warm) alb = mix(alb, vec3(.98, .80, .10), smoothstep(.10, .0, abs(y - .28)) * step(vPart, .5));
-    if (vPart > 1.5 && vPart < 2.5) alb = warm ? vec3(.98, .42, .10) : vec3(.98, .78, .08);
+    if (!warm) alb = mix(alb, vec3(.70, .58, .16), smoothstep(.10, .0, abs(y - .28)) * step(vPart, .5));
+    if (vPart > 1.5 && vPart < 2.5) alb = warm ? vec3(.66, .30, .11) : vec3(.62, .52, .14);
     if (vPart > 3.5 && vPart < 4.5) alb = vUv.x < .62 ? vec3(.004) : vec3(.8, .8, .6);
     vec3 col = shade(alb, n, 40., .7, vPart > .5 && (vPart < 3.5 || vPart > 4.5) ? 1. : 0.);
     gl_FragColor = vec4(inWater(col, vP), 1.);
