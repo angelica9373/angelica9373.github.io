@@ -3,7 +3,7 @@
 // Everything repeats every PERIOD units along x.
 // ============================================================
 import * as T from "./vendor/three.js";
-import { PERIOD, SAND, shared, WATER, rng, vnoise, lerp, smooth } from "./kit.js";
+import { PERIOD, SAND, BAKED_VERT, BAKED_FRAG, baked, shared, WATER, rng, vnoise, lerp, smooth } from "./kit.js";
 
 const N = (x, z, cell, s) => vnoise(x / cell, z / cell, PERIOD / cell, 4096, s);
 export const mound = (x, z) => smooth(0.42, 0.72, N(x, z + 500, 16, 5) * 0.7 + N(x, z + 500, 8, 6) * 0.3);
@@ -17,6 +17,12 @@ const FRAG = /* glsl */`
   precision highp float;
   ${WATER}
   varying vec3 vP, vN, vO, vTint; varying float vA;
+  #ifdef FIXED
+    ${BAKED_FRAG}
+  #endif
+  #if KIND == 0   // the market's sand, seen from above
+    uniform sampler2D uFloor; uniform float uBaked; float floorAt(vec2 u, float k) { float v = texture2D(uFloor, vec2(u.x, (clamp(u.y, .004, .996) + k) / 5.)).r; return v * v; }
+  #endif
   #if KIND == 5
     uniform sampler2D uFan; varying vec2 vUv;
   #endif
@@ -37,7 +43,7 @@ const FRAG = /* glsl */`
   }
   vec3 bump(vec3 n, vec3 g) { return normalize(n - (g - n * dot(g, n))); }
   void main() {
-    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 n0 = n;
     vec3 alb = vTint; float alpha = 1., ao = 1., thin = 0., wet = .12;
     vec4 t = tri(vO * .16, n), f = tri(vO * .62, n); vec3 sa, sb, ta, tb; slopes(vO * .62, n, sa, sb); slopes(vO * .16, n, ta, tb);
     #if KIND == 0 // sand and rock
@@ -84,17 +90,28 @@ const FRAG = /* glsl */`
       vec2 gr = texture2D(uCast, vec2(vO.x / PERIOD_, (vO.z - Z0_) / (Z1_ - Z0_))).rg * (1. - market(vP.xz)); sun *= 1. - gr.r; ao *= 1. - gr.g;
       for (int i = 0; i < 4; i++) { vec2 q = (vP.xz - uBlob[i].xy) / uBlob[i].z; float k = exp(-dot(q, q) * 1.6) * uBlob[i].w; sun *= 1. - k; ao *= 1. - k * .55; }
     #endif
-    vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.44 + c * 2.1)) * d * 1.32;
-    col += alb * lamps(vP, n, thin) * ao;
-    #if KIND == 0
-      col *= 1. - .55 * market(vP.xz) * smoothstep(-2.2, -4.2, vP.z);   // under the stalls
+    vec3 lit;
+    #ifdef FIXED
+      if (uBaked < .5)
     #endif
+    lit = lamps(vP, n, thin) * ao;
+    #if KIND == 0
+      float mk = market(vP.xz); if (uBaked > .5 && mk > 0.) { vec2 u = vec2((vP.x - uMk.x + 104.) / 120., (vP.z + 14.) / 24.); if (u.x > 0. && u.x < 1. && u.y < 1.) { float e = mk * smoothstep(1., .85, u.y); sun *= mix(1., floorAt(u, 4.) * 1.2, e); ao *= mix(1., min(floorAt(u, 3.) * 1.15, 1.), e); lit = mix(lit, vec3(floorAt(u, 0.), floorAt(u, 1.), floorAt(u, 2.)) * 3.4 * uMk.z, e); } } else sun *= 1. - .55 * mk * smoothstep(-2.2, -4.2, vP.z);
+    #endif
+    #ifdef FIXED
+      if (uBaked > .5) { float o = min(vOpen.x * 1.25, 1.); ao = o * mix(1., ao, .35) * bumps(n, n0, vec3(0., .5, .87)); sun = vOpen.y * bumps(n, n0, uSun) * 1.15 + thin * .2 * vOpen.x; lit = vGlow / (1. + .5 * max(vGlow.r, vGlow.g)) * GAIN * uMk.z * bumps(n, n0, vec3(0., .5, .87)); }
+    #endif
+    vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.44 + c * 2.1)) * d * 1.32;
+    col += alb * lit;
     col += waterColor(vec3(0., .6, 0.), cameraPosition.y) * pow(1. - max(dot(n, v), 0.), 3.) * wet * ao;
     gl_FragColor = vec4(inWater(col, vP), alpha);
   }`;
 
 const PROP_VERT = /* glsl */`
   ${WATER} attribute float aA; varying vec3 vP, vN, vO, vTint; varying float vA; uniform float uSway;
+  #ifdef FIXED
+    ${BAKED_VERT}
+  #endif
   #if KIND == 5
     varying vec2 vUv;
   #endif
@@ -108,7 +125,7 @@ const PROP_VERT = /* glsl */`
     float w = uT * 1.1 + root.x * .7 + root.z * .5;
     p.xz += vec2(sin(w) + .4 * sin(w * 2.3 + p.y * 2.), cos(w * .8) * .6) * uSway * aA * aA;
     #ifdef FIXED       // part of the market, moves with it
-      float x = root.x + uMk.x;
+      float x = root.x + uMk.x; readLight();
     #else
       float x = mod(root.x + uOff + ${(PERIOD * 0.5 + 18).toFixed(1)}, ${PERIOD.toFixed(1)}) - ${(PERIOD * 0.5 + 18).toFixed(1)};
       if (market(vec2(x, root.z)) > .25) { p = vec3(0.); root.y = -60.; }   // the market's street is swept clean
@@ -223,7 +240,7 @@ export function buildReef(light) {
   const objs = [], ground = [], blocks = [], BLOCK = 16;
   const cast = document.createElement("canvas"), cw = (cast.width = light ? 1024 : 2048), ch = (cast.height = light ? 512 : 1024), pen = cast.getContext("2d"), uCast = { value: new T.CanvasTexture(cast) }; pen.fillStyle = "#000"; pen.fillRect(0, 0, cw, ch); pen.globalCompositeOperation = "lighten";
   uCast.value.wrapS = T.RepeatWrapping; uCast.value.flipY = false; uCast.value.minFilter = T.LinearFilter;
-  const material = (kind, sway = 0, extra = {}, more = {}) => new T.ShaderMaterial({ vertexShader: kind ? PROP_VERT : GROUND_VERT, fragmentShader: FRAG, defines: { KIND: kind, PERIOD_: PERIOD.toFixed(1), Z0_: "(-62.)", Z1_: "26.", ...more }, side: kind ? T.DoubleSide : 0, alphaToCoverage: kind === 5, uniforms: { ...shared, uSway: { value: sway }, uCast, ...extra } });
+  const material = (kind, sway = 0, extra = {}, more = {}) => new T.ShaderMaterial({ vertexShader: kind ? PROP_VERT : GROUND_VERT, fragmentShader: FRAG, defines: { KIND: kind, PERIOD_: PERIOD.toFixed(1), Z0_: "(-62.)", Z1_: "26.", ...more }, side: kind ? T.DoubleSide : 0, alphaToCoverage: kind === 5, uniforms: { ...shared, ...baked, uSway: { value: sway }, uCast, ...extra } });
 
   // ground: one tile, drawn three times in a row
   const nx = light ? 160 : 256, nz = light ? 72 : 112, z0 = -62, z1 = 26, p = [], a = [], idx = [], nrm = [];

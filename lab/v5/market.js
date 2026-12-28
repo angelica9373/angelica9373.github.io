@@ -5,7 +5,7 @@
 // jellyfish. The whole street slides past the fish (uMk.x).
 // ============================================================
 import * as T from "./vendor/three.js";
-import { SAND, LAMP, shared, WATER, rng, vnoise, lerp, smooth } from "./kit.js";
+import { SAND, LAMP, BAKED, BAKED_VERT, BAKED_FRAG, baked, shared, WATER, rng, vnoise, lerp, smooth } from "./kit.js";
 import { Shape, V, PALETTE } from "./reef.js";
 
 export const GAP = 17;              // distance between two stalls (two lanterns each, see LAMP in kit.js)
@@ -24,9 +24,9 @@ export const STALLS = [
 ];
 
 const VERT = /* glsl */`
-  ${WATER} attribute vec4 aSeed; uniform vec3 uPick; uniform float uShow; varying vec3 vP, vN, vO, vC; varying vec4 vS; varying vec2 vUv; varying float vHot;
+  ${WATER} ${BAKED_VERT} attribute vec4 aSeed; uniform vec3 uPick; uniform float uShow; varying vec3 vP, vN, vO, vC; varying vec4 vS; varying vec2 vUv; varying float vHot;
   void main() {
-    vUv = uv; vO = position; vC = instanceColor; vS = aSeed; vHot = 0.; vec3 root = instanceMatrix[3].xyz, q = position;
+    readLight(); vUv = uv; vO = position; vC = instanceColor; vS = aSeed; vHot = 0.; vec3 root = instanceMatrix[3].xyz, q = position;
     if (aSeed.x > 4.5 && aSeed.x < 5.5) { float b = uT * 1.7 + aSeed.y * 6.28, s = sin(b); q.xz *= 1. + s * .07 * step(-.1, q.y); if (q.y < 0.) q.xz += vec2(sin(b * .7 + q.y * 2.4), cos(b * .6 + q.y * 2.)) * q.y * -.10; }   // lanterns breathe, their arms drift
     vec3 p = mat3(instanceMatrix) * q;
     #ifdef TRAIL      // the drifting lights that lead to the market
@@ -38,12 +38,12 @@ const VERT = /* glsl */`
     gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
   }`;
 const FRAG = /* glsl */`
-  precision highp float; ${WATER} varying vec3 vP, vN, vO, vC; varying vec4 vS; varying vec2 vUv; varying float vHot;
+  precision highp float; ${WATER} ${BAKED_FRAG} varying vec3 vP, vN, vO, vC; varying vec4 vS; varying vec2 vUv; varying float vHot;
   #ifdef ART
     uniform sampler2D uArt;
   #endif
   void main() {
-    vec3 n = length(vN) > .01 ? normalize(vN) : vec3(0., 1., 0.), v = normalize(cameraPosition - vP), a = vC, glow = vec3(0.); if (!gl_FrontFacing) n = -n; float gloss = 40., spec = .5, thin = 0., ao = 1., k = vS.x;
+    vec3 n = length(vN) > .01 ? normalize(vN) : vec3(0., 1., 0.), v = normalize(cameraPosition - vP), a = vC, glow = vec3(0.); if (!gl_FrontFacing) n = -n; vec3 n0 = n; float gloss = 40., spec = .5, thin = 0., ao = 1., k = vS.x;
     vec4 t = texture2D(uNoise, vO.xy * .7 + vS.yz + vO.z * .4), f = texture2D(uNoise, vO.xy * 2.6 + vS.zy + vO.z);
     #ifdef ART
       vec4 art = texture2D(uArt, vUv, -.5); if (art.a < .5) discard; a = art.rgb * art.rgb * (.55 + .5 * t.r); n = normalize(n + (f.rgb - .5) * .35); spec = .2; glow = a * .22;
@@ -63,9 +63,14 @@ const FRAG = /* glsl */`
       float bell = step(-.05, vO.y), face = max(dot(n, v), 0.), rib = .5 + .5 * cos(vUv.x * 100.5); glow = vC * mix(.55 * smoothstep(-2.6, 0., vO.y) , .55 + 1.7 * face * face + .28 * rib, bell); a = vC * .1; thin = 1.; spec = .6; }
     #endif
     a = max(mix(vec3(dot(a, vec3(.3, .5, .2))), a, k > .5 && k < 1.5 ? 1. : 1.38), 0.);
-    float dl = dot(n, uSun), c = caustics(vP, .8), d = down(vP), sun = max(dl, 0.) * (1. - thin * .4) + thin * (.2 + .5 * max(-dl, 0.)); vec3 h = normalize(v + uSun);
-    vec3 col = a * (mix(vec3(.06, .10, .12), vec3(.20, .36, .42), n.y * .5 + .5) * ao + vec3(1., .94, .78) * sun * (.40 + c * 1.7)) * d * 1.2 + a * lamps(vP, n, thin);
-    col += (surround(reflect(-v, n)) * (.05 + .75 * pow(1. - max(dot(n, v), 0.), 4.)) + vec3(1., .92, .8) * pow(max(dot(n, h), 0.), gloss) * (.3 + c) * d + lampShine(vP, reflect(-v, n), gloss)) * spec + glow; col *= 1. + vHot * .5;
+    float dl = dot(n, uSun), c = caustics(vP, .8), d = down(vP), sun = max(dl, 0.) * (1. - thin * .4) + thin * (.2 + .5 * max(-dl, 0.)); vec3 h = normalize(v + uSun), lit; float clear = 1.;
+    #ifndef TRAIL
+      if (uBaked > .5) { ao = min(vOpen.x * 1.25, 1.) * bumps(n, n0, vec3(0., .5, .87)); sun = vOpen.y * bumps(n, n0, uSun) * 1.15 + thin * .12 * vOpen.x; lit = vGlow / (1. + .5 * max(vGlow.r, vGlow.g)) * GAIN * uMk.z * bumps(n, n0, vec3(0., .5, .87)); clear = clamp(dot(vGlow, vec3(.9)), 0., 1.); }
+      else
+    #endif
+    lit = lamps(vP, n, thin);
+    vec3 col = a * (mix(vec3(.06, .10, .12), vec3(.20, .36, .42), n.y * .5 + .5) * ao + vec3(1., .94, .78) * sun * (.40 + c * 1.7)) * d * 1.2 + a * lit;
+    col += (surround(reflect(-v, n)) * (.05 + .75 * pow(1. - max(dot(n, v), 0.), 4.)) + vec3(1., .92, .8) * pow(max(dot(n, h), 0.), gloss) * (.3 + c) * d + lampShine(vP, reflect(-v, n), gloss) * clear) * spec * mix(.35, 1., min(ao, 1.)) + glow; col *= 1. + vHot * .5;
     gl_FragColor = vec4(inWater(col, vP), 1.);
   }`;
 
@@ -105,13 +110,13 @@ export function buildMarket(light, reef) {
   const objs = [], r = rng(31), uPick = { value: new T.Vector3(0, -99, 0) }, uShow = { value: 0 }, m4 = new T.Matrix4(), rot = new T.Matrix4();
   // size, then turn around z, y and x, then move
   const pose = (x, y, z, [sx, sy, sz], [rx, ry, rz]) => m4.makeScale(sx, sy, sz).premultiply(rot.makeRotationZ(rz)).premultiply(rot.makeRotationY(ry)).premultiply(rot.makeRotationX(rx)).setPosition(x, y, z);
-  const mat = (defines = {}, extra = {}) => new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: T.DoubleSide, defines, uniforms: { ...shared, uPick, uShow, ...extra } }), goods = mat();
+  const mat = (defines = {}, extra = {}) => new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: T.DoubleSide, defines: { GAIN: "1.", ...defines }, uniforms: { ...shared, ...baked, uPick, uShow, ...extra } }), goods = mat();
   // item: [x, height above the sand, z, scale or [sx, sy, sz], [turn x, y, z], colour, kind, reacts to the cursor]
   const spread = (geo, material, list, more = {}) => {
     const n = list.length, seed = new Float32Array(n * 4), col = new Float32Array(n * 3), g = new T.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index);
     const mesh = new T.InstancedMesh(g, material, n); mesh.frustumCulled = false;
     list.forEach(([x, y, z, s, turn, c, kind, live = 1], i) => { mesh.setMatrixAt(i, pose(x, SAND + y, z, Array.isArray(s) ? s : [s, s, s], turn)); seed.set([kind, r(), r(), live], i * 4); col.set(c, i * 3); });
-    g.setAttribute("aSeed", new T.InstancedBufferAttribute(seed, 4)); mesh.instanceColor = new T.InstancedBufferAttribute(col, 3); Object.assign(mesh, more); objs.push(mesh); return mesh;
+    g.setAttribute("aSeed", new T.InstancedBufferAttribute(seed, 4)); mesh.instanceColor = new T.InstancedBufferAttribute(col, 3); Object.assign(mesh, more); mesh.userData.kind = list[0][6]; mesh.userData.sheet = geo.userData?.sheet; objs.push(mesh); return mesh;
   };
   const lot = { shell: [], awning: [], conch: [], pearl: [], jar: [], star: [], urchin: [], basket: [], lamp: [] }, one = [[0, -SAND, 0, 1, [0, 0, 0], [1, 1, 1], 3, 0]];
   const clam = (x, y, z, s, col, pearl, big = 0.24) => { lot.shell.push([x, y + 0.10 * s, z - 0.12 * s, [s, s, s], [-0.42, 0, 0], col, 0], [x, y + 0.13 * s, z - 0.10 * s, [s, s, -s], [1.32, 0, 0], col, 0]); if (pearl) lot.pearl.push([x, y + (0.20 + big) * s, z + 0.40 * s, big * s, [0, 0, 0], pearl, 1]); };
@@ -119,7 +124,7 @@ export function buildMarket(light, reef) {
 
   // ---------- the rock: shelves worn into the reef, open at the front ----------
   const wall = new Shape(), LINE = [[-0.6, -0.5], [0.5, -0.35], [1.5, -0.25], [1.86, -0.12], [2.0, 0.08], [2.0, 0.9], [2.02, 1.7], [2.9, 1.95], [3.5, 1.6], [3.66, 0.5], [3.78, -0.05], [3.98, -0.06], [4.1, 0.12], [4.1, 0.9], [4.12, 1.7], [5.0, 1.95], [5.55, 1.6], [5.70, 0.5], [5.80, 0.0], [5.96, 0.0], [6.05, 0.18], [6.05, 0.9], [6.07, 1.7], [6.8, 1.95], [7.3, 1.6], [7.42, 0.6], [7.65, 0.2], [8.0, 0.35], [8.35, 1.2], [8.3, 2.4], [7.6, 3.6], [5.0, 4.4], [-0.6, 5.0]];
-  const nv = (LINE.length - 1) * (light ? 2 : 3), nu = light ? 56 : 84, noise = (x, y, s, f) => vnoise(x * f + 300, y * f + 300, 4096, 4096, s) - 0.5;
+  const nv = (LINE.length - 1) * 3, nu = 76, noise = (x, y, s, f) => vnoise(x * f + 300, y * f + 300, 4096, 4096, s) - 0.5;
   STALLS.forEach((s, k) => {
     const cx = -k * GAP, base = wall.p.length / 3;
     for (let j = 0; j <= nv; j++) { const q = (j / nv) * (LINE.length - 1), a = Math.min(q | 0, LINE.length - 2), t = q - a, hy = lerp(LINE[a][0], LINE[a + 1][0], t), dz = lerp(LINE[a][1], LINE[a + 1][1], t), shelf = LEDGE.some((y) => Math.abs(hy - y) < 0.03) && dz > 0.05 ? 0.12 : 1;
@@ -127,7 +132,7 @@ export function buildMarket(light, reef) {
         wall.p.push(x, SAND + y, FRONT - d); wall.a.push(lerp(1, 0.10, smooth(0.35, 1.9, dz) * (hy < 7.5 ? 1 : 0))); } }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = base + j * (nu + 1) + i; wall.i.push(q, q + 1, q + nu + 2, q, q + nu + 2, q + nu + 1); }
   });
-  const fixed = (kind, sway = 0, extra) => reef.material(kind, sway, extra, { FIXED: 1 });
+  const fixed = (kind, sway = 0, extra) => reef.material(kind, sway, extra, { FIXED: 1, GAIN: "1." });
   { const m = new T.InstancedMesh(wall.geometry(true), fixed(8), 1); m.setMatrixAt(0, pose(0, 0, 0, [1, 1, 1], [0, 0, 0])); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array([0.8, 0.5, 0.4]), 3); m.frustumCulled = false; objs.push(m); }
 
   // ---------- living coral on, between and around the stalls ----------
@@ -185,11 +190,18 @@ export function buildMarket(light, reef) {
   // lantern jellyfish on a strand of kelp along the street
   const n = STALLS.length * 2 + 1, lx = (i) => GAP * 0.75 - i * LAMP.every; for (let i = 0; i < n; i++) { lot.lamp.push([lx(i), LAMP.y - SAND, LAMP.z, 0.52, [0, i, 0], [2.4, 1.05, 0.28], 5, 0]); ropes.tube([[lx(i), LAMP.y + 0.42, LAMP.z], [lx(i), LAMP.y + 0.75, LAMP.z]], 0.02, 4); if (i < n - 1) ropes.tube(arc(10, (t) => [lerp(lx(i), lx(i + 1), t), LAMP.y + 0.75 - Math.sin(t * 3.1416) * 0.55, LAMP.z]), 0.035, 5); }
   spread(ropes.done(), goods, [[0, -SAND, 0, 1, [0, 0, 0], [0.34, 0.30, 0.10], 3, 0]]);
-  const GEO = { shell: scallop(light ? 33 : 44, 7), awning: scallop(88, 14), conch: conch(), pearl: ball(14), jar: jar(), star: star(), urchin: urchin(), basket: basket(), lamp: jelly() };
+  const GEO = { shell: scallop(44, 6), awning: scallop(88, 14), conch: conch(), pearl: ball(14), jar: jar(), star: star(), urchin: urchin(), basket: basket(), lamp: jelly() };
   for (const k in lot) if (lot[k].length) spread(GEO[k], goods, lot[k]);
 
   // the drifting lights that lead here from open water
   const street = [...objs]; street.forEach((o) => { o.visible = false; });
   const trail = spread(GEO.lamp, mat({ TRAIL: 1 }), Array.from({ length: 15 }, (_, i) => [i * 3.07, -SAND - 7.6 + (r() - 0.5) * 2.6, -2.6 - r() * 6.5, 0.20 + r() * 0.24, [0, r() * 6, 0], i % 3 ? [2.4, 1.10, 0.32] : [0.35, 1.7, 1.6], 5, 0]), { visible: false });
-  return { objs, uPick, shelf: FRONT, show(on, lights) { street.forEach((o) => { o.visible = on; }); uShow.value = lights; trail.visible = lights > 0.01; } };
+  // where each shape's points start in the baked light
+  let points = 0; for (const o of street) { if (o.userData.kind === 5) continue; const n = o.geometry.attributes.position.count, at = new Float32Array(o.count); for (let i = 0; i < o.count; i++, points += n) at[i] = points; const g = new T.BufferGeometry(); for (const k in o.geometry.attributes) g.setAttribute(k, o.geometry.attributes[k]); g.setIndex(o.geometry.index); g.setAttribute("aBase", new T.InstancedBufferAttribute(at, 1)); o.geometry = g; }
+  if (points !== BAKED.points) console.warn(`The market changed (${points} points), so its Blender light is skipped. Run blender/bake.py again and update BAKED in kit.js.`);
+  else Promise.all(["market", "floor"].map((n) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = new URL(`./bake/${n}.webp`, import.meta.url); }))).then(([a, b]) => {
+    const tex = (im, f) => { const t = new T.CanvasTexture(im); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = f; return t; };
+    baked.uLit.value = tex(a, T.NearestFilter); baked.uFloor.value = tex(b, T.LinearFilter); baked.uBaked.value = 1;
+  }, () => {});
+  return { objs, lit: street.filter((o) => o.userData.kind !== 5), lamps: lot.lamp, uPick, shelf: FRONT, show(on, lights) { street.forEach((o) => { o.visible = on; }); uShow.value = lights; trail.visible = lights > 0.01; } };
 }

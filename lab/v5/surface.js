@@ -35,6 +35,8 @@ export function buildSurface(light) {
         vec3 rf = reflect(v, n); rf.y = abs(rf.y); vec3 body = mix(vec3(.003, .085, .120), vec3(.010, .22, .24), clamp(w.x * 2.2 + .5, 0., 1.));
         body += vec3(.03, .42, .36) * pow(max(dot(v, normalize(uSun + n * .4)), 0.), 3.) * clamp(w.x * 3. + .5, 0., 1.);
         vec3 c = mix(body, min(skyColor(rf), vec3(3.)), min(fr, .85)); c += vec3(3., 1.9, 1.) * pow(max(dot(rf, uSun), 0.), 420.) * 2.2;
+        vec2 lazy = w.yz * .9 + s * .25; vec3 rb = reflect(v, normalize(vec3(-lazy.x, 1., -lazy.y))); rb.y = abs(rb.y); float path = max(dot(rb, uSun), 0.);      // a wide, glittering road of light toward the sun
+        c += vec3(1.25, .80, .42) * pow(path, 26.) * .34 + vec3(3.4, 2.7, 1.9) * glitter(q, d, 5.2) * (pow(path, 7.) * 2.6 + .10 + .25 * clamp(w.x * 3. + .3, 0., 1.)) * smoothstep(160., 40., d);
         float foam = (wake * .75 + hug * .9 + trail * .8) * smoothstep(.34, .62, texture2D(uNoise, vec2(o.x * .28 - uT * .55, o.y * .5)).r + .16 * hug) + ring * .07; c = mix(c, vec3(1., .93, .86), clamp(foam, 0., .75) * (.4 + .6 * texture2D(uNoise, q * .9 - uT * .03).b));
         gl_FragColor = vec4(mix(c, skyColor(normalize(vec3(v.x, .012, v.z))), smoothstep(40., 330., d)), 1.);
       }`,

@@ -95,6 +95,18 @@ export const shared = {
   uBlob: { value: new Float32Array(16) },   // soft shadows on the sand under the crabs and the fish: x, z, size, strength
 };
 
+// Light worked out in Blender (blender/bake.py): five grey pictures stacked in one file. bake/market.webp has one
+// pixel per point of the market's shapes, bake/floor.webp is its sand seen from above. uBaked turns 1 once they are in.
+export const baked = { uLit: { value: null }, uFloor: { value: null }, uBaked: { value: 0 } };
+export const BAKED = { points: 387918, w: 640, h: 607 };
+export const BAKED_VERT = /* glsl */`
+  uniform highp sampler2D uLit; uniform float uBaked; attribute float aBase; varying vec3 vGlow; varying vec2 vOpen;
+  float litAt(ivec2 c, int k) { float v = texelFetch(uLit, c + ivec2(0, k * ${BAKED.h}), 0).r; return v * v; }
+  void readLight() { vGlow = vec3(0.); vOpen = vec2(1.); if (uBaked < .5) return; int k = int(aBase + .5) + gl_VertexID; ivec2 c = ivec2(k % ${BAKED.w}, k / ${BAKED.w}); vGlow = vec3(litAt(c, 0), litAt(c, 1), litAt(c, 2)) * 4.; vOpen = vec2(litAt(c, 3), litAt(c, 4)); }`;
+export const BAKED_FRAG = /* glsl */`
+  uniform float uBaked; varying vec3 vGlow; varying vec2 vOpen;
+  // the baked light knows the smooth shape; this adds the fine bumps back
+  float bumps(vec3 n, vec3 n0, vec3 l) { return clamp(1. + (dot(n, l) - dot(n0, l)) * 1.3, .15, 2.2); }`;
 export const WATER = /* glsl */`
   uniform float uT, uOff, uAir; uniform vec4 uMk; uniform vec3 uSun; uniform sampler2D uCaus, uNoise;
   // colour of open water when you look in direction d
@@ -134,6 +146,11 @@ export const WATER = /* glsl */`
     return mix(waterColor(v / d, cameraPosition.y), c, exp(-pow(d * .030, 1.5)));
   }
   float down(vec3 p) { return uAir > .5 ? 1. : exp(p.y * .020) * (1. - .50 * uMk.z); } // sunlight left at this depth
+  // sun glitter: tiny stars that blink on and off, about the same size on screen near and far (d: distance)
+  float sparkle(vec2 q) {
+    vec2 g = floor(q), f = fract(q) - .5; vec4 h = fract(sin(vec4(dot(g, vec2(127.1, 311.7)), dot(g, vec2(269.5, 183.3)), dot(g, vec2(419.2, 371.9)), dot(g, vec2(71.7, 157.3)))) * 43758.5453); f -= (h.xy - .5) * .55; float r = length(f);
+    return (smoothstep(.13, .0, r) + .42 * smoothstep(.030, .0, min(abs(f.x), abs(f.y))) * smoothstep(.34, .0, r)) * pow(.5 + .5 * sin(uT * (1.4 + h.z * 3.2) + h.w * 6.28), 9.); }
+  float glitter(vec2 q, float d, float fine) { float l = log2(max(d, 2.) * .4), i = floor(l), s = fine * exp2(-i); return mix(sparkle(q * s), sparkle(q * s * .5 + 7.3), l - i) + sparkle(q.yx * s * .73 + 3.1) * .7; }
   // 1 on the market's street, 0 out on the reef
   float market(vec2 p) { float x = p.x - uMk.x; return uMk.y * smoothstep(15., 11., x) * smoothstep(-102., -97., x) * smoothstep(-13., -9., p.y) * smoothstep(34., 26., p.y); }
   // warm light from the two nearest lanterns

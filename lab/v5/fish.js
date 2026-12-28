@@ -227,9 +227,12 @@ const SMALL = /* glsl */`
     gl_FragColor = vec4(inWater(col, vP), 1.);
   }`;
 
+// the hero can be half in the water and half out (uAir 2): each point then takes the light of the side it is on
+const BOTH = HERO.replace(/\buAir\b/g, "air").replace("uOff, air;", "uOff, uAir; float air;").replace("void main() {", "void main() { air = uAir > 1.5 ? smoothstep(-.12, .12, vP.y) > .5 ? 1. : 0. : uAir;");
+
 export function fishMaterial(school) {
   return new T.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: school ? SMALL : HERO, side: T.DoubleSide, alphaToCoverage: !school, defines: school ? { SCHOOL: 1 } : {},
+    vertexShader: VERT, fragmentShader: school ? SMALL : BOTH, side: T.DoubleSide, alphaToCoverage: !school, defines: school ? { SCHOOL: 1 } : {},
     uniforms: { ...shared, ...(school ? {} : { uAir: { value: 0 } }), uPhase: { value: 0 }, uAmp: { value: 1 }, uTurn: { value: 0 }, uLen: { value: school ? 0.72 : 4.2 } },
   });
 }
