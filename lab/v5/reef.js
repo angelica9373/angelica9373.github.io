@@ -49,39 +49,40 @@ const FRAG = /* glsl */`
     #if KIND == 0 // sand and rock
       float rock = smoothstep(.16, .5, vA + (t.r - .5) * .7) ;
       float rip = sin(vO.z * 3.4 + vO.x * 1.3 + t.r * 11.) * .5 + .5;
-      vec3 sand = mix(vec3(.60, .52, .36), vec3(.80, .73, .54), rip * .5 + f.a * .3);
+      vec4 wide = texture2D(uNoise, vO.xz * .045); vec3 sand = mix(vec3(.50, .42, .29), vec3(.74, .66, .49), rip * .35 + f.a * .3 + wide.r * .35); sand = mix(sand, vec3(.30, .27, .17), smoothstep(.50, .72, wide.g) * smoothstep(.35, .65, f.r) * .55);   // darker drifts of silt and algae
       vec3 stone = mix(vec3(.10, .13, .11), vec3(.34, .29, .24), f.r);
-      stone = mix(stone, vec3(.52, .13, .24), smoothstep(.50, .66, t.g) * .75);       // pink crust
-      stone = mix(stone, vec3(.16, .33, .12), smoothstep(.52, .68, 1. - t.r) * .7);   // algae
-      stone = mix(stone, vec3(.72, .42, .12), smoothstep(.60, .72, tri(vO * .11 + .3, n).g) * .7);
+      stone = mix(stone, vec3(.36, .17, .20), smoothstep(.50, .70, t.g + (f.r - .5) * .35) * .60);       // pink crust
+      stone = mix(stone, vec3(.13, .17, .07), smoothstep(.48, .66, 1. - t.r + (f.g - .5) * .4) * .8);   // algae
+      stone = mix(stone, vec3(.46, .30, .13), smoothstep(.60, .74, tri(vO * .11 + .3, n).g + (f.r - .5) * .3) * .55); { vec4 pit = tri(vO * 1.7, n); stone *= .55 + .75 * smoothstep(.05, .45, pit.b) * (.6 + .6 * pit.a); }
       vec4 g1 = texture2D(uNoise, vO.xz * .55), g2 = texture2D(uNoise, vO.zx * .83 + .4); sand *= .90 + .20 * g1.a; sand = mix(sand, vec3(.30, .25, .20), smoothstep(.17, .10, g1.b) * smoothstep(.45, .6, g2.r) * .75); sand = mix(sand, vec3(.98, .90, .82), smoothstep(.15, .09, g2.b) * smoothstep(.5, .62, g1.g) * .8);   // pebbles and bits of shell
       alb = mix(sand, stone, rock);
       n = bump(n, mix(vec3(1.3, 0., 3.4) * cos(vO.z * 3.4 + vO.x * 1.3 + t.r * 11.) * .055 + sa * .12, sa * .9 + ta * .5 + sb * .25, rock)); ao = mix(1., .55 + .6 * f.r, rock);
     #elif KIND == 1 // loose rock
       alb = mix(vec3(.10, .12, .11), vec3(.36, .31, .26), f.r);
-      alb = mix(alb, mix(vTint, vec3(.42, .36, .30), .45) * .75, smoothstep(.50, .62, t.g) * .7); alb *= .7 + .6 * texture2D(uNoise, vO.xz * .9 + vO.y).a; alb = mix(alb, vec3(.14, .32, .12), smoothstep(.55, .7, 1. - t.r) * .7);
-      n = bump(n, sa * .9 + ta * .4 + sb * .22); ao = (.55 + .6 * f.r) * mix(.45, 1., vA);
-    #elif KIND == 2 // brain coral: winding grooves
-      float g = abs(sin((f.r * 2.4 + t.g * 5.) * 9.)), gr = smoothstep(.08, .6, g);
-      alb = mix(vTint * .28, vTint * 1.15, gr); n = bump(n, sa * cos((f.r * 2.4 + t.g * 5.) * 9.) * sign(sin((f.r * 2.4 + t.g * 5.) * 9.)) * 1.1); ao = mix(.4, 1., vA);
+      alb = mix(alb, mix(vTint, vec3(.38, .32, .26), .68) * .75, smoothstep(.48, .66, t.g + (f.g - .5) * .4) * .7); alb *= .7 + .6 * texture2D(uNoise, vO.xz * .9 + vO.y).a; alb = mix(alb, vec3(.12, .17, .07), smoothstep(.50, .68, 1. - t.r + (f.g - .5) * .3) * .8); vec4 pit = tri(vO * 1.9, n); alb *= .55 + .75 * smoothstep(.04, .42, pit.b) * (.6 + .6 * pit.a); vec3 pa, pb; slopes(vO * 1.9, n, pa, pb);
+      n = bump(n, sa * .9 + ta * .4 + sb * .22 + pb * .45); ao = (.55 + .6 * f.r) * mix(.45, 1., vA);
+    #elif KIND == 2 // brain coral: narrow winding valleys between soft ridges
+      float wind = (tri(vO * .95, n).r * 2.2 + f.g * 2.6 + t.g * 2.) * 13., sn = sin(wind), show = smoothstep(2.2, .6, fwidth(wind)), g = abs(sn), gr = mix(.72, smoothstep(.0, .75, g), show); vec3 ka, kb; slopes(vO * .95, n, ka, kb);
+      alb = mix(vTint * vec3(.42, .50, .40), mix(vTint, vec3(.52, .44, .30), .25) * 1.05, gr) * (.72 + .5 * t.r); n = bump(n, (ka + sa * .6) * cos(wind) * sign(sn) * .85 * show); ao = mix(.35, 1., vA) * mix(.62, 1., gr);
     #elif KIND == 3 // branching coral: pale growing tips
-      alb = mix(vTint * .55, vTint, smoothstep(.0, .5, vA)); alb = mix(alb, vec3(.96, .92, .84), smoothstep(.80, 1., vA) * .75);
-      n = bump(n, sb * .3); ao = mix(.35, 1., smoothstep(0., .6, vA)); thin = .25;
+      vec4 po = tri(vO * 2.6, n); vec3 pa, pb; slopes(vO * 2.6, n, pa, pb); alb = mix(vTint * vec3(.40, .38, .34), vTint, smoothstep(.0, .65, vA)) * (.75 + .5 * f.r); alb = mix(alb, mix(vTint, vec3(.86, .80, .68), .65), smoothstep(.78, 1., vA) * .65);
+      alb *= .74 + .50 * smoothstep(.34, .10, po.b); n = bump(n, sb * .2 - pb * .55);      // tiny polyps all over the skin
+      ao = mix(.35, 1., smoothstep(0., .6, vA)); thin = .25;
     #elif KIND == 4 // tube sponge
-      alb = vTint * (.6 + .7 * f.r); n = bump(n, sb * .35 + sa * .3); ao = mix(.3, 1., vA); if (!gl_FrontFacing) ao *= .28; thin = .2;
+      vec4 po = tri(vO * 1.5, n); vec3 pa, pb; slopes(vO * 1.5, n, pa, pb); alb = vTint * (.45 + .6 * f.r + .25 * t.g) * (.70 + .45 * smoothstep(.02, .40, po.b)); n = bump(n, sb * .2 + sa * .5 + pb * .6); ao = mix(.3, 1., vA); if (!gl_FrontFacing) ao *= .28; thin = .2;
     #elif KIND == 5 // sea fan
-      float a = texture2D(uFan, vUv).r; alpha = clamp((a - .42) / max(fwidth(a), .02) + .5, 0., 1.); if (alpha < .04) discard; alb = vTint * (.65 + .5 * vA); thin = .7; ao = mix(.5, 1., vA);
+      float a = texture2D(uFan, vUv).r; alpha = clamp((a - .42) / max(fwidth(a), .02) + .5, 0., 1.); if (alpha < .04) discard; alb = vTint * (.50 + .45 * vA) * (.7 + .6 * f.r); thin = .7; ao = mix(.5, 1., vA);
     #elif KIND == 7 // kelp: leathery, golden where the sun comes through
       alb = vTint * (.55 + .75 * f.r) * (.55 + .7 * vA); thin = .75; wet = .3; n = normalize(n + sa * .2);
     #elif KIND == 8 // the market's rock: pale limestone with patches of living crust
       vec4 p1 = tri(vO * .085 + .2, n), p2 = tri(vO * .21 + .6, n); alb = mix(vec3(.30, .24, .20), vec3(.62, .52, .42), f.r) * (.8 + .4 * t.r);
-      alb = mix(alb, vec3(.78, .30, .38), smoothstep(.50, .66, p1.r) * .5); alb = mix(alb, vec3(.42, .24, .58), smoothstep(.54, .70, p1.g) * .5); alb = mix(alb, vec3(.16, .46, .42), smoothstep(.58, .72, p2.r) * .55); alb = mix(alb, vec3(.86, .56, .20), smoothstep(.62, .74, p2.g) * .55); alb = mix(alb, vec3(.90, .84, .74), smoothstep(.17, .09, f.b) * .35);
+      alb = mix(alb, vec3(.78, .30, .38), smoothstep(.50, .70, p1.r + (f.r - .5) * .3) * .36); alb = mix(alb, vec3(.42, .24, .58), smoothstep(.54, .74, p1.g + (f.g - .5) * .3) * .34); alb = mix(alb, vec3(.16, .46, .42), smoothstep(.58, .74, p2.r) * .40); alb = mix(alb, vec3(.86, .56, .20), smoothstep(.62, .76, p2.g) * .40); alb = mix(alb, vec3(.90, .84, .74), smoothstep(.17, .09, f.b) * .35);
       n = bump(n, sa * .8 + ta * .4 + sb * .3); ao = (.6 + .5 * f.r) * mix(.10, 1., vA);
     #elif KIND == 6 // soft coral and sea grass
-      alb = mix(vTint * .35, vTint * 1.25, vA); thin = .8; ao = mix(.3, 1., vA);
+      alb = mix(vTint * .30, vTint * 1.05, vA) * (.7 + .6 * f.r); alb = mix(alb, vec3(.34, .28, .15), smoothstep(.55, .75, f.g) * smoothstep(.4, 1., vA) * .5); thin = .8; ao = mix(.3, 1., vA);
     #endif
     #if KIND != 0 && KIND != 8
-      alb = max(mix(vec3(dot(alb, vec3(.3, .5, .2))), alb, 1.32), 0.);
+      alb = max(mix(vec3(dot(alb, vec3(.3, .5, .2))), alb, 1.30), 0.);
     #endif
     vec3 v = normalize(cameraPosition - vP); float dl = dot(n, uSun), c = caustics(vP, .8), d = down(vP);
     float sun = max(dl, 0.) * (1. - thin * .4) + thin * (.18 + .5 * max(-dl, 0.));
@@ -101,7 +102,7 @@ const FRAG = /* glsl */`
     #ifdef FIXED
       if (uBaked > .5) { float o = min(vOpen.x * 1.25, 1.); ao = o * mix(1., ao, .35) * bumps(n, n0, vec3(0., .5, .87)); sun = vOpen.y * bumps(n, n0, uSun) * 1.15 + thin * .2 * vOpen.x; lit = vGlow / (1. + .5 * max(vGlow.r, vGlow.g)) * GAIN * uMk.z * bumps(n, n0, vec3(0., .5, .87)); }
     #endif
-    vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.44 + c * 2.1)) * d * 1.32;
+    vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.56 + c * 1.55)) * d * 1.32;
     col += alb * lit;
     col += waterColor(vec3(0., .6, 0.), cameraPosition.y) * pow(1. - max(dot(n, v), 0.), 3.) * wet * ao;
     gl_FragColor = vec4(inWater(col, vP), alpha);
@@ -232,9 +233,9 @@ function fanTexture() {
 
 // ---------- plant it ----------
 export const PALETTE = {
-  warm: [[0.95, 0.28, 0.16], [0.98, 0.45, 0.08], [0.95, 0.20, 0.36], [0.98, 0.62, 0.14]],
-  cool: [[0.42, 0.20, 0.72], [0.16, 0.34, 0.86], [0.70, 0.24, 0.70], [0.12, 0.58, 0.56]],
-  moss: [[0.42, 0.58, 0.14], [0.66, 0.58, 0.16], [0.26, 0.50, 0.24], [0.72, 0.42, 0.18]],
+  warm: [[0.62, 0.23, 0.15], [0.68, 0.36, 0.13], [0.62, 0.20, 0.27], [0.70, 0.50, 0.20]],
+  cool: [[0.33, 0.21, 0.45], [0.20, 0.30, 0.52], [0.48, 0.23, 0.42], [0.18, 0.40, 0.36]],
+  moss: [[0.32, 0.38, 0.14], [0.50, 0.42, 0.20], [0.20, 0.32, 0.17], [0.50, 0.33, 0.19]],
 };
 export function buildReef(light) {
   const objs = [], ground = [], blocks = [], BLOCK = 16;

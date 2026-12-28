@@ -84,7 +84,10 @@ export function buildCrabs(answers) {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP), alb; float gloss = 60., spec = .8;
         vec4 t = texture2D(uNoise, vO.xz * .8 + vO.y * .3), f = texture2D(uNoise, vO.xz * 2.2 + vO.y); vec2 b = texture2D(uSlope, vO.xz * 1.6 + vO.y).ba - .5;
         if (vK.x > 3.5) { alb = vec3(.01); gloss = 260.; spec = 1.6; }
-        else { alb = uCol * mix(.40, 1.05, t.r); alb = mix(alb, vec3(1., .82, .58), smoothstep(.24, .12, f.b) * .22 * step(vK.x, 1.5)); n = normalize(n + vec3(b.x, 0., b.y) * .13);
+        else { // shell: chalky and mottled, with darker patches, pale pits and fine bumps
+          vec3 base = mix(vec3(dot(uCol, vec3(.3, .5, .2))), uCol, .72) * .82; vec4 g = texture2D(uNoise, vO.xz * 4.1 + vO.y * 1.7); vec2 b2 = texture2D(uSlope, vO.xz * 4.1 + vO.y * 1.7).ba - .5;
+          alb = base * mix(.35, 1.15, t.r) * (.72 + .5 * f.g); alb = mix(alb, base * vec3(.42, .34, .34), smoothstep(.50, .68, f.r) * .65); alb = mix(alb, vec3(.70, .56, .40), smoothstep(.26, .10, g.b) * .34 * step(vK.x, 2.5)); alb *= .80 + .4 * g.a;
+          n = normalize(n + vec3(b.x, 0., b.y) * .26 + vec3(b2.x, 0., b2.y) * .30); gloss = 26.; spec = .42;
           alb = mix(alb, vec3(1., .86, .66), smoothstep(.36, .24, vO.y) * step(vK.x, .5) * .7);
           if (vK.x > .5 && vK.x < 1.5) alb = mix(alb, vec3(.10, .05, .05), smoothstep(1.02, 1.14, vO.z));
           if (vK.x > 1.5 && vK.x < 2.5) alb = mix(alb, uCol * .35, smoothstep(.55, 1., vK.y)); }

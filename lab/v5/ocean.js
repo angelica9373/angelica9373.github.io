@@ -207,7 +207,7 @@ export function createOcean(canvas, { light, reduced, answers }) {
         vec2 w = vec2(vUv.x * uAsp, vUv.y); float a = texture2D(uNoise, w * .55 + vec2(0., -uT * .35)).r, b = texture2D(uNoise, w * .9 + vec2(uT * .05, -uT * .6)).b, k = texture2D(uNoise, w * 2.1 - vec2(0., uT * .9)).b;
         float m = smoothstep(1.08 - uWipe * 1.4, 1.36 - uWipe * 1.4, a * .75 + (1. - b) * .25 + .15 * (.5 - abs(vUv.y - .5)));
         c = mix(c, mix(vec3(.02, .26, .36), vec3(.55, .86, .88), clamp(a * 1.5 - .45 + (1. - k) * .30 - b * .35, 0., 1.)), m); }
-      c = film(c * mix(1.2, 1., dry)); float l = dot(c, vec3(.2, .7, .1)); c = mix(vec3(l), c, 1.16);
+      c = film(c * mix(1.2, 1., dry)); float l = dot(c, vec3(.2, .7, .1)); c = mix(vec3(l), c, 1.08);
       c = mix(c, c * c * (3. - 2. * c), .26);
       vec2 v = vUv - .5; c *= 1. - dot(v, v) * .55;
       c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c));
