@@ -118,6 +118,47 @@ addEventListener("scroll", onScroll, { passive: true });
 addEventListener("resize", onScroll);
 onScroll();
 
+// ---------- back to the top: a fishing line drops, hooks the cursor and reels you up ----------
+$("#reel").addEventListener("click", (e) => {
+  const home = () => { const h = $("#name"); if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); } };
+  if (reduced || $(".line")) { scrollTo({ top: 0, behavior: "instant" }); home(); return; }
+  const r = e.currentTarget.getBoundingClientRect();
+  const x0 = e.clientX || r.left + r.width / 2, y0 = e.clientY || r.top + r.height / 2;
+  const mouse = e.pointerType === "mouse" || (e.detail > 0 && matchMedia("(hover: hover)").matches);
+  const wrap = document.createElement("div");
+  wrap.className = "line"; wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = `<div class="line__cord"></div><div class="line__lure"><b></b><i>|</i><i>J</i>${mouse ? '<svg width="14" height="20" viewBox="0 0 14 20"><path d="M1 1v15l4-4 3 7 2-1-3-7h6z" fill="#E8EFEA" stroke="#04090C"/></svg>' : ""}</div>`;
+  document.body.append(wrap);
+  if (mouse) document.documentElement.classList.add("reeling");
+  const cord = wrap.firstChild, lure = wrap.lastChild;
+  const H = innerHeight, start = scrollY, t0 = performance.now();
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  let stop = false;
+  const cancel = () => { stop = true; };
+  ["wheel", "touchstart", "keydown"].forEach((k) => addEventListener(k, cancel, { once: true, passive: true }));
+  const place = (y) => { lure.style.left = x0 + "px"; lure.style.top = y - 34 + "px"; cord.style.left = x0 + "px"; cord.style.height = Math.max(0, y - 34) + "px"; };
+  const end = () => {
+    wrap.remove(); document.documentElement.classList.remove("reeling");
+    ["wheel", "touchstart", "keydown"].forEach((k) => removeEventListener(k, cancel));
+    if (!stop) home();
+  };
+  const step = (now) => {
+    if (stop) return end();
+    const t = (now - t0) / 1000;
+    if (t < 0.6) place(y0 * (1 - Math.pow(1 - t / 0.6, 3)));                 // the line drops to you
+    else if (t < 0.9) place(y0 + Math.sin((t - 0.6) * 20) * 6);               // a tug
+    else if (t < 3.3) {                                                          // reel up through the water
+      const k = ease((t - 0.9) / 2.4);
+      scrollTo({ top: start * (1 - k), behavior: "instant" });
+      place(y0 + (H * 0.3 - y0) * k);
+      if (deep && Math.random() < 0.5) deep.bubble(x0, y0 + (H * 0.3 - y0) * k, 1);
+    } else if (t < 3.8) place(H * 0.3 * (1 - (t - 3.3) / 0.5) );               // and off the top
+    else return end();
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+});
+
 // ---------- the scene (loaded after the text is already on screen) ----------
 const keepout = () => [...document.querySelectorAll(".bar, [data-keepout]")].map((el) => el.getBoundingClientRect());
 import("./deep.js")

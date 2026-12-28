@@ -51,5 +51,7 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 - Opening wave: plays once per visit (sessionStorage `v4-wave`), skipped with reduced motion. Drawn in the glyph pass (`uIntro`), written from scratch.
 - Fish shapes: the main school swims into a shape per section (`SHAPES` in `deep.js`: bars, arrow, pin, robot, mail), placed in the biggest open patch of water on screen (`spot`, from `main.js`).
 - Other sea creatures (`_critSeed`/`_critStep`/`_critDraw` in `deep.js`): jellyfish in the upper water, an eel in the middle, an anglerfish lure in the deep, drawn into the fish image. Gentle swells keep rolling at the surface.
+- Experience: the fish fill a shopping cart drawn in gold characters (`CARTS` in `deep.js`). The seafloor grows a reef (kelp and coral in the quad shader) and a crab walks along it.
+- Questions (700 m) holds the FAQ. "Reel me back to the top" in Contact drops a fishing line that hooks the cursor and scrolls to the top (`#reel` in `main.js`); reduced motion jumps straight up.
 - The Resume button still points at the placeholder `assets/resume.pdf`.
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
