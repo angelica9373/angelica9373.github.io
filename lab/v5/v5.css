@@ -74,6 +74,12 @@ h2 { font-size: clamp(2.25rem, 4.8vw, 3.75rem); margin-bottom: 24px; }
 /* riding the line up: the words get out of the way */
 main, .tale { transition: opacity .4s; } .is-riding main, .is-riding .tale { opacity: 0; }
 
+/* more to read on this page */
+.more { position: fixed; z-index: 4; right: 12px; bottom: calc(56px + env(safe-area-inset-bottom)); width: 30px; height: 30px; border-radius: 50%; background: rgb(2 30 52 / .8); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.more::after { content: ""; position: absolute; left: 9.5px; top: 7.5px; width: 9px; height: 9px; border: solid var(--gold); border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
+.more.is-on { opacity: 1; animation: nod 1.8s ease-in-out infinite; }
+@keyframes nod { 50% { translate: 0 5px; } }
+
 /* ---------- lists of facts ---------- */
 .h2--long { font-size: clamp(1.9rem, 3.5vw, 2.9rem); line-height: 1.04; margin-top: 8px; }
 .page .role { margin-top: 0; } #top .role { margin-top: 22px; }
@@ -116,12 +122,13 @@ body:not(.no-3d) .story.is-open { visibility: inherit; opacity: 1; scale: 1; tra
 .contact a:hover { color: var(--gold); }
 .contact span { color: var(--foam-soft); font-weight: 400; }
 
-@media (prefers-reduced-motion: reduce) { .btn { transition: none; } body:not(.no-3d) .story, body:not(.no-3d) .story.is-open { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .more.is-on { animation: none; } .btn { transition: none; } body:not(.no-3d) .story, body:not(.no-3d) .story.is-open { transition: none; } }
 /* short laptop screens: tighter, so each page still fits */
 @media (min-width: 900px) and (max-height: 800px) { .did { font-size: .9375rem; gap: 6px; } .page { padding-block: 76px 84px; } .roles { gap: 10px; } h2 { margin-bottom: 16px; } }
 
 /* ---------- phones: swipe lands on each page ---------- */
-@media (pointer: coarse) { html:not(.is-gliding) { scroll-snap-type: y mandatory; } .page { scroll-snap-align: start; scroll-snap-stop: always; } }
+/* main.js moves the page on touch screens (pinch to zoom still works) */
+.is-touch, .is-touch body { overscroll-behavior: none; } .is-touch body { touch-action: pinch-zoom; } .is-touch body:not(.no-3d) .story { touch-action: pan-y pinch-zoom; }
 @media (max-aspect-ratio: 17/20) {
   .page { align-items: flex-end; padding: 42vh var(--edge) 92px; padding-top: 42svh; }
   #experience, #earlier { padding-top: 40svh; }
