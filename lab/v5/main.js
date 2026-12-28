@@ -1,46 +1,117 @@
 // ============================================================
-// Page logic: turns scroll position into a chapter number and
-// passes the cursor to the scene. All words are plain HTML, so
-// the page reads fine before (or without) the 3D.
+// Page logic: which page you are on, how scrolling lands, the
+// crab stories, and passing the cursor to the scene. All words
+// are plain HTML, so the page reads fine without the 3D.
 // ============================================================
-const $ = (s) => document.querySelector(s);
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const stops = [...document.querySelectorAll("[data-chapter]")];
-const steps = [...document.querySelectorAll(".trail li")];
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches, touch = matchMedia("(pointer: coarse)").matches;
+const root = document.documentElement, pages = $$("main > section"), steps = $$(".trail a"), cols = pages.map((p) => p.querySelector(".col"));
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+let ocean = null, target = 0, tops = [], vh = innerHeight;
 
-// 0 at the first section's centre, 1 at the second, and so on
-function chapterNow() {
-  const mid = scrollY + innerHeight / 2, c = stops.map((el) => { const r = el.getBoundingClientRect(); return r.top + scrollY + r.height / 2; });
-  if (mid <= c[0]) return 0;
-  for (let i = 0; i < c.length - 1; i++) if (mid < c[i + 1]) return i + (mid - c[i]) / (c[i + 1] - c[i]);
-  return c.length - 1;
+// ---------- where are we? 0 = first page, 1.5 = halfway from the second to the third ----------
+function measure() { vh = innerHeight; tops = pages.map((p) => { const t = p.offsetTop; return [t, Math.max(t, t + p.offsetHeight - vh)]; }); }
+function chapterAt(y) {
+  for (let i = 0; i < tops.length; i++) { if (y <= tops[i][1] + 1) return i === 0 || y >= tops[i][0] - 1 ? i : i - (tops[i][0] - y) / Math.max(1, tops[i][0] - tops[i - 1][1]); }
+  return tops.length - 1;
 }
-let target = 0;
-const onScroll = () => { target = chapterNow(); const reef = target > 1.5 ? 1 : 0; steps.forEach((li, i) => { li.classList.toggle("is-now", i === reef); li.classList.toggle("is-done", i < reef); }); };
+function onScroll() {
+  target = chapterAt(scrollY); const here = Math.round(target);
+  // words fade out between pages, so you never read two at once
+  cols.forEach((c, i) => { const d = Math.abs(target - i), o = clamp(1.25 - d * 2.6, 0, 1); c.style.opacity = o; c.style.visibility = o ? "visible" : "hidden"; });
+  let now = 0; steps.forEach((a, i) => { if (+a.dataset.from <= here) now = i; });
+  steps.forEach((a, i) => { a.classList.toggle("is-now", i === now); a.classList.toggle("is-done", i < now); if (i === now) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
+}
+measure(); onScroll();
 addEventListener("scroll", onScroll, { passive: true });
-onScroll();
+addEventListener("resize", () => { measure(); onScroll(); ocean?.resize(); });
+new ResizeObserver(() => { measure(); onScroll(); }).observe($("main"));
 
-const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("is-in"); seen.unobserve(e.target); } }), { rootMargin: "0px 0px -18% 0px" });
-document.querySelectorAll(".rise").forEach((el) => seen.observe(el));
+// ---------- glide to a page ----------
+const LONG = { 0: 1500, 4: 2300, 9: 1700, 10: 2300 };        // these trips have more to see: dive, catch, jump, escape
+let gliding = 0;
+function glide(to, ms) {
+  const from = scrollY, id = ++gliding, start = performance.now(); root.classList.add("is-gliding");
+  const done = () => { if (id === gliding) { gliding = 0; root.classList.remove("is-gliding"); } };
+  if (reduced || Math.abs(to - from) < 2) { scrollTo(0, to); return done(); }
+  const go = (now) => { if (id !== gliding) return; const t = clamp((now - start) / ms, 0, 1), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; scrollTo(0, from + (to - from) * e); if (t < 1) requestAnimationFrame(go); else done(); };
+  requestAnimationFrame(go);
+}
+const nextTo = (i, dir) => { const to = clamp(i + dir, 0, pages.length - 1); glide(dir > 0 ? tops[to][0] : tops[to][1], LONG[Math.min(i, to)] || 1050); };
+// far jumps go through a rush of foam instead of racing past every page
+function visit(i) {
+  if (!ocean || reduced || Math.abs(i - target) <= 1.2) return glide(tops[i][0], LONG[Math.min(i, Math.round(target))] || 1050);
+  const id = ++gliding; root.classList.add("is-gliding"); ocean.veil(true);
+  setTimeout(() => { if (id !== gliding) return; scrollTo(0, tops[i][0]); onScroll(); ocean.jump(i); setTimeout(() => { ocean.veil(false); if (id === gliding) { gliding = 0; root.classList.remove("is-gliding"); } }, 160); }, 420);
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey) return; const el = $(a.getAttribute("href")), i = pages.indexOf(el); if (i < 0) return;
+  e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); visit(i); el.focus({ preventScroll: true });
+});
 
+// ---------- the wheel: a normal scroll lands on the next page, a slow one moves freely ----------
+let recent = [], lastWheel = 0, lastSize = 0, settle = 0, held = false;
+if (!touch) addEventListener("wheel", (e) => {
+  if (e.ctrlKey || e.defaultPrevented) return;
+  const now = performance.now(), d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? vh : 1), size = Math.abs(d), quiet = now - lastWheel > 140, harder = size > lastSize * 1.6 + 12; lastWheel = now; lastSize = size; clearTimeout(settle); if (!d) return;
+  const dir = Math.sign(d);
+  if (gliding) { held = true; return e.preventDefault(); }
+  if (held && !quiet && !harder) return e.preventDefault();      // the tail of the same swipe
+  held = false; if (quiet) recent = [];
+  recent = recent.filter((r) => now - r[0] < 130); recent.push([now, d]);
+  const push = Math.abs(recent.reduce((s, r) => s + r[1], 0)), c = chapterAt(scrollY), i = Math.round(c), [a, b] = tops[i], inside = Math.abs(c - i) < 0.001, room = dir > 0 ? b - scrollY : scrollY - a;
+  if (inside && room > 3) { if (room < size) { e.preventDefault(); scrollTo(0, dir > 0 ? b : a); held = true; } return; }   // a page taller than the window scrolls normally first
+  if (push > 55) { e.preventDefault(); held = true; const base = inside ? i : dir > 0 ? Math.floor(c) : Math.ceil(c); if (base + dir >= 0 && base + dir < pages.length) nextTo(base, dir); return; }
+  // slow scroll: leave it where it is, unless it stops right beside a page
+  settle = setTimeout(() => { const c = chapterAt(scrollY), i = Math.round(c), off = Math.abs(c - i); if (!gliding && off > 0.001 && off < 0.16) glide(c > i ? tops[i][1] : tops[i][0], 500); }, 260);
+}, { passive: false });
+// ---------- phones: the page follows your finger, then lands on the next one ----------
+let drag = null;
+if (touch) {
+  addEventListener("touchstart", (e) => { drag = null; if (e.touches.length > 1 || gliding || e.target.closest("details[open]")) return; const t = e.touches[0]; drag = { y0: t.clientY, x0: t.clientX, y: t.clientY, at: performance.now(), v: 0, from: scrollY, i: Math.round(chapterAt(scrollY)), mine: null }; }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (gliding) return e.preventDefault(); if (!drag || e.touches.length > 1) return; const t = e.touches[0], d = drag.y0 - t.clientY, now = performance.now();
+    if (drag.mine === null) { if (Math.abs(d) < 1) return; const [a, b] = tops[drag.i]; drag.mine = Math.abs(d) > Math.abs(t.clientX - drag.x0) && (d > 0 ? b - scrollY : scrollY - a) < 4; if (drag.mine) root.classList.add("is-gliding"); }   // tall pages scroll normally until their end
+    if (!drag.mine) return; e.preventDefault(); drag.v = drag.v * 0.4 + ((drag.y - t.clientY) / Math.max(1, now - drag.at)) * 0.6; drag.y = t.clientY; drag.at = now; scrollTo(0, drag.from + d);
+  }, { passive: false });
+  const drop = () => {
+    if (!drag?.mine) return; const moved = scrollY - drag.from, dir = Math.sign(moved), go = dir && (Math.abs(moved) > vh * 0.16 || (Math.abs(drag.v) > 0.3 && Math.sign(drag.v) === dir)), i = drag.i; drag = null;
+    if (go && i + dir >= 0 && i + dir < pages.length) nextTo(i, dir); else glide(dir > 0 ? tops[i][1] : tops[i][0], 350);
+  };
+  addEventListener("touchend", drop); addEventListener("touchcancel", drop);
+}
+addEventListener("keydown", (e) => {
+  const dir = { ArrowDown: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (!dir || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.key === " " && e.target.closest?.("a, button, summary")) return;
+  const c = chapterAt(scrollY), i = Math.round(c), room = dir > 0 ? tops[i][1] - scrollY : scrollY - tops[i][0]; if (Math.abs(c - i) < 0.001 && room > 3) return;
+  e.preventDefault(); if (!gliding && i + dir >= 0 && i + dir < pages.length) nextTo(i, dir);
+});
+
+// ---------- crab stories: one open at a time ----------
+const stories = $$(".faq details"), tags = $$(".tag");
+stories.forEach((d, i) => d.addEventListener("toggle", () => { if (d.open) { stories.forEach((o) => { if (o !== d) o.open = false; }); ocean?.pick(i); } else if (!stories.some((o) => o.open)) ocean?.pick(-1); tags.forEach((t, j) => t.classList.toggle("is-open", stories[j].open)); }));
+const openStory = (i) => { stories[i].open = !stories[i].open; };
+tags.forEach((t, i) => t.addEventListener("click", () => openStory(i)));
+
+// ---------- the scene ----------
 (async () => {
-  const canvas = $("#ocean"); let ocean;
+  const canvas = $("#ocean");
   try {
     const { createOcean } = await import("./ocean.js");
-    ocean = createOcean(canvas, { light: matchMedia("(pointer: coarse)").matches || innerWidth < 720, reduced });
-  } catch (err) { console.warn("3D scene unavailable, showing the still version.", err); document.body.classList.add("no-3d"); return; }
+    ocean = createOcean(canvas, { light: touch || innerWidth < 720, reduced });
+  } catch (err) { console.warn("3D scene unavailable, showing the still version.", err); ocean = null; document.body.classList.add("no-3d"); return; }
 
   const at = (e, f) => f((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-  addEventListener("pointermove", (e) => at(e, ocean.point), { passive: true });
+  addEventListener("pointermove", (e) => { at(e, ocean.point); document.body.style.cursor = ocean.crabAt() >= 0 ? "pointer" : ""; }, { passive: true });
   addEventListener("touchmove", (e) => at(e.touches[0], ocean.point), { passive: true });
-  addEventListener("click", (e) => { if (!e.target.closest("a, button") && !getSelection().toString()) at(e, ocean.burst); });
-  addEventListener("resize", () => { ocean.resize(); onScroll(); });
+  addEventListener("click", (e) => { if (e.target.closest("a, button, summary, details") || getSelection().toString()) return; at(e, ocean.burst); setTimeout(() => { const i = ocean.crabAt(); if (i >= 0) openStory(i); }, 60); });
 
-  let last = performance.now(), first = true;
+  ocean.jump(target); let last = performance.now(), n = 0;
   const tick = (now) => {
     requestAnimationFrame(tick);
     ocean.frame((now - last) / 1000, target); last = now;
-    if (first) { first = false; canvas.classList.add("is-on"); }
+    const spots = ocean.crabs(); tags.forEach((t, i) => { t.hidden = !spots; if (spots) t.style.transform = `translate(${clamp(((spots[i][0] + 1) / 2) * innerWidth, t.offsetWidth / 2 + 8, innerWidth - t.offsetWidth / 2 - 8)}px, ${((1 - spots[i][1]) / 2) * innerHeight}px) translate(-50%, -100%)`; });
+    if (++n === 2) { canvas.classList.add("is-on"); setTimeout(() => ocean.warmUp(), 900); }
   };
   requestAnimationFrame(tick);
 })();

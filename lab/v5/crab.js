@@ -1,0 +1,65 @@
+// ============================================================
+// The three crabs that carry the frequently asked questions.
+// ============================================================
+import * as T from "./vendor/three.js";
+import { shared, WATER, clamp } from "./kit.js";
+import { sculpt, geometry, ball, limb, blend } from "./sculpt.js";
+import { Shape, V } from "./reef.js";
+
+function crabGeometry() {
+  const shell = (x, y, z) => {
+    const a = Math.abs(x); let d = ball(x, y, z, 0, 0.4, 0, 0.62, 0.25, 0.42);
+    d = blend(d, ball(a, y, z, 0.25, 0.47, -0.02, 0.24, 0.16, 0.24), 0.12); d = blend(d, ball(a, y, z, 0.56, 0.4, 0.08, 0.13, 0.07, 0.09), 0.08);
+    return Math.max(d, 0.23 - y) + 0;
+  };
+  const claw = (x, y, z) => {
+    const a = Math.abs(x); let d = ball(a, y, z, 0.78, 0.5, 0.72, 0.16, 0.15, 0.17);
+    d = blend(d, limb(a, y, z, [0.82, 0.54, 0.84], [0.62, 0.62, 1.16], 0.1, 0.028), 0.07);   // upper finger
+    d = blend(d, limb(a, y, z, [0.72, 0.42, 0.84], [0.56, 0.45, 1.1], 0.075, 0.024), 0.03);  // lower finger
+    d = blend(d, limb(a, y, z, [0.5, 0.36, 0.26], [0.86, 0.42, 0.5], 0.075, 0.085), 0.03); return blend(d, limb(a, y, z, [0.86, 0.42, 0.5], [0.8, 0.48, 0.66], 0.085, 0.09), 0.05);
+  };
+  const out = { pos: [], nor: [], idx: [], k: [] };
+  // k = [kind, along, side or leg number]
+  const add = (m, tag) => { const b = out.pos.length / 3; out.pos.push(...m.pos); out.nor.push(...m.nor); out.idx.push(...m.idx.map((i) => i + b)); for (let i = 0; i < m.pos.length / 3; i++) out.k.push(...tag(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2], i)); };
+  add(sculpt(shell, [-0.8, 0.1, -0.6], [0.8, 0.8, 0.6], 0.032), () => [0, 0, 0]);
+  add(sculpt(claw, [-1.1, 0.2, 0.05], [1.1, 0.85, 1.3], 0.03), (x, y, z) => [1, clamp((z - 0.3) / 0.6), Math.sign(x)]);
+  for (const s of [-1, 1]) for (let l = 0; l < 4; l++) {
+    const z = 0.2 - l * 0.17, legs = new Shape(), P = [[0.46, 0.33, z], [0.8, 0.56, z * 1.5 - 0.02], [0.98, 0.5, z * 1.9 - 0.04], [1.18, 0.2, z * 2.3 - 0.05], [1.26, 0, z * 2.5 - 0.05]], R = [0.062, 0.058, 0.05, 0.034, 0.01];
+    legs.tube(P.map((p, i) => [V(p[0] * s, p[1], p[2]), R[i], i / 4]), 8, true); const a = legs.a; add({ pos: legs.p, nor: legs.n, idx: legs.i }, (x, y, zz, i) => [2, a[i], s * (l + 1)]);
+  }
+  for (const s of [-1, 1]) {
+    const st = new Shape(); st.tube([[V(s * 0.15, 0.5, 0.32), 0.03, 0], [V(s * 0.17, 0.68, 0.37), 0.026, 1]], 8, false); add({ pos: st.p, nor: st.n, idx: st.i }, () => [3, 0, s]);
+    add(sculpt((x, y, z) => ball(x, y, z, s * 0.17, 0.73, 0.38, 0.068), [s * 0.17 - 0.12, 0.6, 0.25], [s * 0.17 + 0.12, 0.86, 0.5], 0.022), () => [4, 0, s]);
+  }
+  return geometry(out, { aK: [out.k, 3] });
+}
+
+export function buildCrabs() {
+  const geo = crabGeometry();
+  return [[0.86, 0.07, 0.03], [0.95, 0.34, 0.02], [0.36, 0.07, 0.62]].map((c, i) => {
+    const uniforms = { ...shared, uCol: { value: new T.Vector3(...c) }, uStep: { value: 0 }, uWalk: { value: 0 }, uWave: { value: 0 }, uGlow: { value: 0 } };
+    const mesh = new T.Mesh(geo, new T.ShaderMaterial({
+      uniforms, side: T.DoubleSide,
+      vertexShader: `attribute vec3 aK; uniform float uStep, uWalk, uWave, uT; varying vec3 vP, vN, vO, vK; void main() {
+        vec3 q = position; vK = aK; vO = position;
+        if (aK.x > 1.5 && aK.x < 2.5) { float ph = uStep + abs(aK.z) * 1.9 + step(0., aK.z) * 3.14; q.y += max(sin(ph), 0.) * .20 * aK.y * uWalk; q.x += cos(ph) * .15 * aK.y * uWalk; }
+        else { q.y += (sin(uStep * 2.) * .025 * uWalk + sin(uT * 1.6 + uStep) * .012); }
+        if (aK.x > .5 && aK.x < 1.5) { float w = aK.z > 0. ? uWave : uWave * .35; q.y += aK.y * (w * (.42 + .16 * sin(uT * 10.)) + .02 * sin(uT * 2.1 + aK.z)); q.x += aK.y * w * .12 * sin(uT * 10.); }
+        if (aK.x > 2.5) q.x += sin(uT * 1.3 + aK.z) * .02;
+        vec4 p = modelMatrix * vec4(q, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }`,
+      fragmentShader: `precision highp float; ${WATER} uniform vec3 uCol; uniform float uGlow; uniform sampler2D uSlope; varying vec3 vP, vN, vO, vK; void main() {
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vP), alb; float gloss = 60., spec = .8;
+        vec4 t = texture2D(uNoise, vO.xz * .8 + vO.y * .3), f = texture2D(uNoise, vO.xz * 2.2 + vO.y); vec2 b = texture2D(uSlope, vO.xz * 1.6 + vO.y).ba - .5;
+        if (vK.x > 3.5) { alb = vec3(.01); gloss = 260.; spec = 1.6; }
+        else { alb = uCol * mix(.40, 1.05, t.r); alb = mix(alb, vec3(1., .82, .58), smoothstep(.24, .12, f.b) * .22 * step(vK.x, 1.5)); n = normalize(n + vec3(b.x, 0., b.y) * .22);
+          alb = mix(alb, vec3(1., .86, .66), smoothstep(.36, .24, vO.y) * step(vK.x, .5) * .7);
+          if (vK.x > .5 && vK.x < 1.5) alb = mix(alb, vec3(.10, .05, .05), smoothstep(1.02, 1.14, vO.z));
+          if (vK.x > 1.5 && vK.x < 2.5) alb = mix(alb, uCol * .35, smoothstep(.55, 1., vK.y)); }
+        float c = caustics(vP, .8), ao = mix(.35, 1., smoothstep(0., .45, vO.y)); vec3 h = normalize(v + uSun);
+        vec3 col = alb * (mix(vec3(.10, .15, .16), vec3(.34, .54, .60), n.y * .5 + .5) * ao + vec3(1., .94, .78) * max(dot(n, uSun), 0.) * (.6 + c * 1.6)) * down(vP) * .95;
+        col += (surround(reflect(-v, n)) * (.05 + .5 * pow(1. - max(dot(n, v), 0.), 4.)) + vec3(1.) * pow(max(dot(n, h), 0.), gloss) * (.5 + c)) * spec * ao + uCol * uGlow * .35;
+        gl_FragColor = vec4(inWater(col, vP), 1.); }`,
+    })); mesh.frustumCulled = false; mesh.visible = false;
+    return { mesh, u: uniforms, x: 14, wave: 0, i };
+  });
+}

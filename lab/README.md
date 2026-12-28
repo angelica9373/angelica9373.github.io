@@ -57,10 +57,11 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
 
 ## v5: `v5/`
-The fish journey, video game look: a second take on the same resume site, to compare with v4. Built so far: open ocean (name, About) and a first look at the reef.
-- `v5/index.html` + `v5/v5.css`: all the words and the page styling. Each `data-chapter` section is one camera shot.
-- `v5/ocean.js`: camera shots (`SHOTS` at the top: depth, distance, angle, where the fish rests), how the fish follows the cursor, small fish, bubbles, light shafts and lens effects. Lowers its resolution by itself on slow devices.
-- `v5/fish.js`: the mahi-mahi, shaped from side and top outlines (`heroGeometry`) and coloured in the `HERO` shader.
-- `v5/reef.js`: sand, rock and corals. Coral colours are in `PALETTE`; how many of each is in the `plant(...)` lines.
-- `v5/kit.js`: water colours, sunlight direction, and the generated light and noise textures.
+The fish journey, video game look: a second take on the same resume site, to compare with v4. Thirteen pages: surface (sea otter), open ocean, reef (2), the catch, grocery store (5 projects), seafood counter, ocean floor (crab FAQ) and contact, which loops to the top.
+- `v5/index.html` + `v5/v5.css`: all the words and the page styling. Each `<section class="page">` is one page and one camera shot.
+- `v5/main.js`: scrolling. A normal scroll glides to the next page, a slow one moves freely (`push > 55` is the line between them, `LONG` is how long the big trips take). Also the crab stories.
+- `v5/ocean.js`: the journey. `SHOTS` at the top holds one camera shot per page (depth, distance, angle, where the fish rests). Also how the fish swims, the lure, small fish, bubbles, foam between places and lens effects. Lowers its resolution by itself on slow devices.
+- `v5/surface.js`: golden sky, sea and the otter. `v5/crab.js`: the three crabs. `v5/fish.js`: the mahi-mahi. `v5/reef.js`: sand, rock and corals.
+- `v5/store.js`: shelves, made-up products, cart, seafood counter. Product colours are in `PAL`, sign colours in `COLORS`.
+- `v5/sculpt.js`: turns blended blobs into smooth meshes (used for the otter and crabs). `v5/kit.js`: water, sky and store light, generated textures.
 - `v5/vendor/three.js`: trimmed build of three r188. No image or model files; everything is generated in code.

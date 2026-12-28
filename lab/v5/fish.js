@@ -95,7 +95,7 @@ export const smallGeometry = () => buildFish({
 
 const VERT = /* glsl */`
   attribute float aPart;
-  uniform float uPhase, uAmp, uTurn, uLen, uT;
+  uniform float uPhase, uAmp, uTurn, uLen, uT, uFlip;
   #ifdef SCHOOL
     attribute vec3 aSwim;   // phase, colour, turn
     varying float vTint;
@@ -110,7 +110,7 @@ const VERT = /* glsl */`
     if (aPart > .5 && aPart < 1.5) p.z += sin(s * 24. - ph * 1.25) * .055 * uv.y * uv.y * uLen * .24;   // dorsal ripple
     if (aPart > 2.5 && aPart < 3.5) { float f = sin(uT * 2.1 + 1.) * .24 * uv.y; p.y += f * .55; p.z += sign(p.z) * f * .3; p.x += uv.y * uv.y * uAmp * .12; }
     // a wave that runs down the body and grows toward the tail
-    float k = 5.6, e = max(s - .12, 0.), amp = (.012 + .16 * e * e) * uLen * uAmp, damp = .32 * e * uLen * uAmp;
+    float k = 5.0, e = max(s - .10, 0.), amp = (.016 + .045 * e + .175 * e * e) * uLen * uAmp, damp = (.045 + .35 * e) * uLen * uAmp;
     float w = k * s - ph, c = s - .32;
     p.z += amp * sin(w) + turn * c * c * uLen * .55;
     float slope = (damp * sin(w) + amp * k * cos(w)) / uLen + turn * c * 1.1;
@@ -121,7 +121,7 @@ const VERT = /* glsl */`
       m = m * instanceMatrix;
     #endif
     vec4 wp = m * vec4(p, 1.); vP = wp.xyz; vN = normalize(mat3(m) * n);
-    gl_Position = projectionMatrix * viewMatrix * wp;
+    gl_Position = projectionMatrix * viewMatrix * vec4(wp.x, wp.y * uFlip, wp.zw);
   }`;
 
 const LIGHT = /* glsl */`
@@ -132,7 +132,7 @@ const LIGHT = /* glsl */`
     vec3 amb = mix(vec3(.10, .16, .17), vec3(.34, .52, .56), smoothstep(-.8, 1., n.y));
     vec3 col = alb * (amb * .85 + vec3(1., .95, .80) * sun * (.48 + c * 1.7)) * d;
     float fr = pow(1. - max(dot(n, v), 0.), 4.);
-    col += waterColor(reflect(-v, n), cameraPosition.y) * (fr * .75 + .05) * spec;
+    col += surround(reflect(-v, n)) * (fr * .75 + .05) * spec;
     col += vec3(1., .97, .86) * pow(max(dot(n, h), 0.), gloss) * spec * (.6 + c) * (thin > 0. ? .25 : 1.) * d;
     return col;
   }`;
@@ -143,7 +143,7 @@ const HERO = /* glsl */`
   varying vec3 vP, vN, vL; varying vec2 vUv; varying float vPart;
   ${LIGHT}
   void main() {
-    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+    vec3 n = normalize(vN); if (gl_FrontFacing == (uFlip < 0.)) n = -n;
     vec3 v = normalize(cameraPosition - vP), alb, col;
     float grain = texture2D(uNoise, vL.xy * .9).r, side = sign(vL.z);
     if (vPart < .5) {
@@ -210,7 +210,7 @@ const SMALL = /* glsl */`
   varying vec3 vP, vN, vL; varying vec2 vUv; varying float vPart, vTint;
   ${LIGHT}
   void main() {
-    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+    vec3 n = normalize(vN); if (gl_FrontFacing == (uFlip < 0.)) n = -n;
     bool warm = vTint > .5; float t = fract(vTint * 2.), y = vPart < .5 ? vUv.y : 0.;
     vec3 back = warm ? mix(vec3(.95, .20, .06), vec3(.95, .12, .28), t) : mix(vec3(.01, .16, .55), vec3(.02, .34, .62), t);
     vec3 belly = warm ? vec3(1., .55, .20) : vec3(.62, .82, .86);
