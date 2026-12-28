@@ -19,56 +19,198 @@
 
   <header class="bar">
     <nav class="bar__nav" aria-label="Sections">
-      <a href="#about">About</a>
-      <a href="../v4/#experience">Experience</a>
-      <a href="../v4/#projects">Projects</a>
-      <a href="../v4/#contact">Contact</a>
+      <a class="bar__more" href="#about">About</a>
+      <a href="#experience">Experience</a>
+      <a href="#projects">Projects</a>
+      <a class="bar__more" href="#questions">Questions</a>
+      <a href="#contact">Contact</a>
     </nav>
     <a class="btn btn--small" href="../../assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
   </header>
 
   <main>
-    <section class="hero" id="top" data-chapter aria-labelledby="name">
+    <section class="page" id="top" tabindex="-1" aria-labelledby="name">
       <div class="col">
         <h1 id="name">Angelica Mora</h1>
         <p class="role">Business Analyst · BI and automation</p>
         <p class="lead">I find the problem, then build the fix.</p>
         <div class="actions">
-          <a class="btn" href="#about">Follow the fish</a>
+          <a class="btn" href="#about">Dive in</a>
           <a class="btn btn--quiet" href="https://www.linkedin.com/in/angelica-mora1" target="_blank" rel="noopener">LinkedIn</a>
         </div>
       </div>
     </section>
 
-    <section class="sec" id="about" data-chapter aria-labelledby="h-about">
+    <section class="page" id="about" tabindex="-1" aria-labelledby="h-about">
       <div class="col">
-        <h2 class="rise" id="h-about">About</h2>
-        <p class="lead rise">I'm a business analyst who keeps business applications and data working for the people who rely on them: the apps, the pipelines behind them and the dashboards on top.</p>
-        <p class="rise">I watch how work really happens, map a few solutions, try one and improve it with the people who use it.</p>
-        <p class="rise">I'm based in Southern California, and I speak English and Spanish.</p>
-        <dl class="stats rise">
+        <h2 id="h-about">About</h2>
+        <p class="lead">I'm a business analyst who keeps business applications and data working for the people who rely on them: the apps, the pipelines behind them and the dashboards on top.</p>
+        <p>I'm based in Southern California, and I speak English and Spanish.</p>
+        <dl class="stats">
           <div><dt>less store research time</dt><dd>90%+</dd></div>
           <div><dt>less manual review time</dt><dd>97%</dd></div>
         </dl>
       </div>
     </section>
 
-    <section class="sec sec--end" id="reef" data-chapter aria-labelledby="h-reef">
+    <section class="page" id="experience" tabindex="-1" aria-labelledby="h-exp">
+      <div class="col col--wide">
+        <h2 id="h-exp">Experience</h2>
+        <h3>Business Analyst</h3>
+        <p class="where">Heritage Grocers Group · Continuous Improvement<span>Sep 2025 – Present</span></p>
+        <ul class="did">
+          <li>Took over a production data pipeline and three weekly leadership reports on short notice, and kept them running.</li>
+          <li>Reconcile reports to source totals and fix the data issues I find.</li>
+          <li>Replaced a weekly manual quality review with automated Power Query exception checks and scheduled Power BI reports.</li>
+          <li>Primary developer of a deployed internal store intelligence app. I support its users with training videos in English and Spanish and a dedicated inbox for requests, set up new users and review access.</li>
+          <li>Test updates in a development environment before releasing them to production.</li>
+          <li>Run the Microsoft Fabric lakehouse work for a production pipeline and fix failed refreshes. It feeds an out-of-stocks report I built that gives each store a targeted list of what to replenish.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="page" id="earlier" tabindex="-1" aria-labelledby="h-earlier">
+      <div class="col col--wide">
+        <h2 id="h-earlier">Before that</h2>
+        <ol class="roles">
+          <li><strong>Risk Management Intern</strong><span>Western National Group</span><time>Aug 2025 – Sep 2025</time>
+            <p>Automated vendor compliance tracking with Excel macros and reviewed liability policies for a real estate development project.</p></li>
+          <li><strong>Supplemental Instructor, Economics</strong><span>California State University, Fullerton</span><time>Jan 2024 – May 2025</time></li>
+          <li><strong>Web3 Security Data Analytics Extern</strong><span>Webacy</span><time>Jul 2024 – Sep 2024</time></li>
+          <li><strong>Data Analyst Intern, Health Analytics</strong><span>BroadStreet Institute</span><time>Jun 2024 – Sep 2024</time></li>
+          <li><strong>Market Research &amp; Analytics Extern</strong><span>Mobalytics</span><time>Feb 2024 – Apr 2024</time></li>
+          <li><strong>BA in Business Administration, Business Analytics</strong><span>Minor in Finance. California State University, Fullerton</span><time>May 2025</time></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="page" id="catch" tabindex="-1" aria-labelledby="h-catch">
       <div class="col">
-        <h2 class="rise" id="h-reef">The reef is next</h2>
-        <p class="lead rise">My experience will live down here, before the lure, the grocery store and the seafood counter.</p>
-        <div class="actions rise">
-          <a class="btn" href="../v4/#experience">Read my experience</a>
-          <a class="btn btn--quiet" href="#top">Back to the surface</a>
+        <h2 id="h-catch">How I work</h2>
+        <p class="lead">I watch how work really happens, map a few solutions, try one and improve it with the people who use it.</p>
+        <p>Careful with that lure. Next stop, the grocery store.</p>
+      </div>
+    </section>
+
+    <section class="page" id="projects" tabindex="-1" aria-labelledby="t-projects">
+      <div class="col">
+        <p class="role">Internal store intelligence app</p>
+        <h2 class="h2--long" id="t-projects">More than 90% less store research time</h2>
+        <p class="lead">Scattered dashboards and reports, gathered into one place.</p>
+        <dl class="facts">
+          <div><dt>My part</dt><dd>Came up with it, designed it and was the primary developer. Took over data integration after a shared initial setup. I test updates in development before release, and support users with training videos in English and Spanish.</dd></div>
+          <div><dt>Built with</dt><dd>Power Pages, Dataverse, JavaScript, HTML/CSS, REST APIs, Power Automate</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="page" id="p-quality" tabindex="-1" aria-labelledby="t-p-quality">
+      <div class="col">
+        <p class="role">Quality review redesign</p>
+        <h2 class="h2--long" id="t-p-quality">About 97% less weekly manual review time</h2>
+        
+        <dl class="facts">
+          <div><dt>My part</dt><dd>Gathered the requirements, then designed and built the whole workflow.</dd></div>
+          <div><dt>Built with</dt><dd>Power Query, Power BI, Excel</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="page" id="p-assort" tabindex="-1" aria-labelledby="t-p-assort">
+      <div class="col">
+        <p class="role">Store assortment analysis</p>
+        <h2 class="h2--long" id="t-p-assort">Contributed to real assortment changes</h2>
+        
+        <dl class="facts">
+          <div><dt>My part</dt><dd>Designed the approach, data model, dashboard and methodology guide.</dd></div>
+          <div><dt>Built with</dt><dd>Power BI, SQL, location analytics, AI-assisted classification</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="page" id="p-comp" tabindex="-1" aria-labelledby="t-p-comp">
+      <div class="col">
+        <p class="role">Competitor tracking</p>
+        <h2 class="h2--long" id="t-p-comp">Nearby openings, on a live map</h2>
+        <p class="lead">A nationwide dataset narrowed to the locations that matter, with an AI agent that sends fresh research on a schedule.</p>
+        <dl class="facts">
+          <div><dt>My part</dt><dd>Classified a nationwide dataset with Python and put the results on a live map. Built and maintain the AI agent that sends the research.</dd></div>
+          <div><dt>Built with</dt><dd>Placer.ai, Python, live mapping, Copilot Studio</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="page" id="p-skill" tabindex="-1" aria-labelledby="t-p-skill">
+      <div class="col">
+        <p class="role">Claude skill for executive briefs</p>
+        <h2 class="h2--long" id="t-p-skill">A two-page store brief that stops if the totals don't match</h2>
+        
+        <dl class="facts">
+          <div><dt>My part</dt><dd>Designed and built the skill, its metric rules and its checks.</dd></div>
+          <div><dt>Built with</dt><dd>Claude Skills, JavaScript, Python, Dataverse Web API</dd></div>
+        </dl>
+        <p class="note">This store is made up. No real company screens or data are shown.</p>
+      </div>
+    </section>
+
+    <section class="page" id="tools" tabindex="-1" aria-labelledby="h-tools">
+      <div class="col">
+        <h2 id="h-tools">Tools, fresh on ice</h2>
+        <dl class="tools">
+          <div><dt>Microsoft</dt><dd>Power BI and DAX, Power Query, Power Pages, Dataverse, Power Automate, Microsoft Fabric, advanced Excel</dd></div>
+          <div><dt>AI</dt><dd>Claude Skills, Copilot Studio agents, AI-assisted classification</dd></div>
+          <div><dt>Independent</dt><dd>SQL, Python, JavaScript, Placer.ai</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="page" id="questions" tabindex="-1" aria-labelledby="h-faq">
+      <div class="col">
+        <h2 id="h-faq">Frequently asked</h2>
+        <p class="lead">Tap a crab to hear a story.</p>
+        <div class="faq">
+          <details>
+            <summary>What has been your proudest achievement?</summary>
+            <p>During my first semester as a Supplemental Instructor, I started to question whether I was making a real difference. One of my students came to me feeling overwhelmed. She told me the material made her second-guess everything, and she had lost confidence in herself.</p>
+            <p>As we worked together, I asked her to explain concepts out loud and connect them to new examples. It became clear she actually understood the material. She just needed someone to remind her that she was capable.</p>
+            <p>When she came running to show me her 100 percent on the exam, smiling and thanking me for helping her find her confidence again, my heart swelled. That moment reminded me that our greatest impact doesn't always come from what we teach. Sometimes it's about helping others see what they already have within themselves.</p>
+          </details>
+          <details>
+            <summary>How do you approach learning new tools or topics?</summary>
+            <p>I tackle new topics with genuine curiosity and a sense of urgency. When I notice a gap in my knowledge, I immediately ask myself what I need to know to move forward. I'm very much a learn-by-doing person. Whether it's exploring new software, understanding a different methodology, or stepping into an unfamiliar domain, I research, experiment, and apply what I learn in real time. That hands-on approach is what helps the knowledge stick.</p>
+          </details>
+          <details>
+            <summary>What's a challenge you overcame in a project?</summary>
+            <p>During a time-sensitive externship, I was tasked with completing a data analysis and visualization, but I had zero Python experience. With only 24 hours to deliver, I quickly identified the specific knowledge gaps I needed to fill, focused on learning just the essentials, and taught myself Python on the fly. I managed to complete the analysis and deliver a cohesive report on time, proving to myself that I could learn and apply new skills under pressure.</p>
+          </details>
         </div>
+      </div>
+    </section>
+
+    <section class="page" id="contact" tabindex="-1" aria-labelledby="h-contact">
+      <div class="col">
+        <h2 id="h-contact">Say hello</h2>
+        <p class="lead" lang="es">O di hola.</p>
+        <ul class="contact">
+          <li><a href="mailto:angelica.mora9373@gmail.com"><span>Email</span>angelica.mora9373@gmail.com</a></li>
+          <li><a href="https://www.linkedin.com/in/angelica-mora1" target="_blank" rel="noopener"><span>LinkedIn</span>linkedin.com/in/angelica-mora1</a></li>
+          <li><a href="../../assets/resume.pdf" target="_blank" rel="noopener"><span>Resume</span>One-page PDF</a></li>
+        </ul>
+        <div class="actions"><a class="btn" href="#top">Swim back to the surface</a></div>
       </div>
     </section>
   </main>
 
-  <!-- the whole journey; chapters that aren't built yet stay dim -->
-  <ol class="trail" aria-hidden="true">
-    <li class="is-now">Open ocean</li><li>Reef</li><li>The catch</li><li>Grocery store</li><li>Seafood counter</li>
-  </ol>
+  <!-- little signs above the crabs; the same questions are in the list, so these are skipped by screen readers -->
+  <div class="tags" aria-hidden="true">
+    <button class="tag" type="button" tabindex="-1" hidden>Proudest achievement?</button>
+    <button class="tag" type="button" tabindex="-1" hidden>Learning new tools?</button>
+    <button class="tag" type="button" tabindex="-1" hidden>A challenge I overcame?</button>
+  </div>
+
+  <nav class="trail" aria-label="The journey">
+    <a href="#top" data-from="0">Surface</a><a href="#about" data-from="1">Open ocean</a><a href="#experience" data-from="2">Reef</a><a href="#catch" data-from="4">The catch</a><a href="#projects" data-from="5">Grocery store</a><a href="#tools" data-from="10">Seafood counter</a><a href="#questions" data-from="11">Ocean floor</a>
+  </nav>
 
   <script type="module" src="main.js"></script>
 </body>

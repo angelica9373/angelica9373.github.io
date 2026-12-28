@@ -6,7 +6,7 @@ import * as T from "./vendor/three.js";
 import { PERIOD, shared, WATER, rng, vnoise, lerp, smooth } from "./kit.js";
 
 const N = (x, z, cell, s) => vnoise(x / cell, z / cell, PERIOD / cell, 4096, s);
-const mound = (x, z) => smooth(0.42, 0.72, N(x, z + 500, 16, 5) * 0.7 + N(x, z + 500, 8, 6) * 0.3);
+export const mound = (x, z) => smooth(0.42, 0.72, N(x, z + 500, 16, 5) * 0.7 + N(x, z + 500, 8, 6) * 0.3);
 export function height(x, z) {
   const m = mound(x, z), back = smooth(-9, -44, z), lane = 1 - 0.75 * Math.exp(-((z - 1) * (z - 1)) / 22);
   return -22.5 + m * (3.6 + back * 5) * lane + back * 7.5 * (0.45 + N(x, z + 500, 32, 9))
@@ -97,7 +97,7 @@ const GROUND_VERT = /* glsl */`
   void main() { vA = aA; vTint = vec3(1.); vO = position; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * p; }`;
 
 // ---------- shapes ----------
-class Shape {
+export class Shape {
   constructor() { this.p = []; this.n = []; this.a = []; this.i = []; this.uv = []; }
   // a tube along a list of [point, radius, a]
   tube(path, sides = 6, cap = true) {
@@ -118,7 +118,7 @@ class Shape {
     return g;
   }
 }
-const V = (x, y, z) => new T.Vector3(x, y, z);
+export const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // a lumpy ball: rocks (whole) and brain corals (flat underneath)
 function lump(seed, rough, squash) {
@@ -167,7 +167,7 @@ function fan() {
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, b = a + 1, c = a + n + 1, d = c + 1; s.i.push(a, c, b, b, c, d); }
   return s.geometry(true);
 }
-function grass(seed, count, w, spread) {
+export function grass(seed, count, w, spread) {
   const s = new Shape(), r = rng(seed);
   for (let i = 0; i < count; i++) {
     const a = r() * 6.28, d = Math.sqrt(r()) * spread, h = 0.45 + r() * 0.75, b = r() * 6.28, lean = 0.12 + r() * 0.3, base = s.p.length / 3, x = Math.cos(a) * d, z = Math.sin(a) * d;
