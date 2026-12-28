@@ -31,7 +31,7 @@ addEventListener("resize", () => { measure(); onScroll(); ocean?.resize(); });
 new ResizeObserver(() => { measure(); onScroll(); }).observe($("main"));
 
 // ---------- glide to a page ----------
-const LONG = { 0: 1500, 4: 2300, 9: 1700, 10: 2300 };        // these trips have more to see: dive, catch, jump, escape
+const LONG = { 0: 1500, 4: 2300, 10: 1900, 11: 1400 };       // these trips have more to see: the dive, the way to the market and back out
 let gliding = 0;
 function glide(to, ms) {
   const from = scrollY, id = ++gliding, start = performance.now(); root.classList.add("is-gliding");
@@ -47,9 +47,14 @@ function visit(i) {
   const id = ++gliding; root.classList.add("is-gliding"); ocean.veil(true);
   setTimeout(() => { if (id !== gliding) return; scrollTo(0, tops[i][0]); onScroll(); ocean.jump(i); setTimeout(() => { ocean.veil(false); if (id === gliding) { gliding = 0; root.classList.remove("is-gliding"); } }, 160); }, 420);
 }
+// the end: the fish takes the bait, gets pulled up, and slips away at the top
+function ride() {
+  const id = ++gliding; root.classList.add("is-gliding", "is-riding");
+  ocean.ride(() => { root.classList.remove("is-riding"); if (id !== gliding) return; gliding = 0; scrollTo(0, 0); onScroll(); ocean.jump(0); clearTimeout(telling); tale.textContent = cols[0].dataset.tale = "It slips away and swims free. The end, or the start."; tale.classList.remove("is-changing"); root.classList.remove("is-gliding"); });
+}
 document.addEventListener("click", (e) => {
   const a = e.target.closest('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey) return; const el = $(a.getAttribute("href")), i = pages.indexOf(el); if (i < 0) return;
-  e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); visit(i); el.focus({ preventScroll: true });
+  e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); if (a.id === "ride" && ocean && !reduced && !gliding) ride(); else visit(i); el.focus({ preventScroll: true });
 });
 
 // ---------- the wheel: a normal scroll lands on the next page, a slow one moves freely ----------
@@ -130,7 +135,7 @@ function placeStory(spots, first = false) {
     requestAnimationFrame(tick);
     ocean.frame((now - last) / 1000, target); last = now;
     if (open >= 0) placeStory(ocean.crabs());
-    if (++n === 2) { canvas.classList.add("is-on"); setTimeout(() => ocean.warmUp(), 900); }
+    if (++n === 2) { canvas.classList.add("is-on"); }
   };
   requestAnimationFrame(tick);
 })();

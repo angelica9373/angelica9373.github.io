@@ -95,7 +95,7 @@ export const smallGeometry = () => buildFish({
 
 const VERT = /* glsl */`
   attribute float aPart;
-  uniform float uPhase, uAmp, uTurn, uLen, uT, uFlip;
+  uniform float uPhase, uAmp, uTurn, uLen, uT;
   #ifdef SCHOOL
     attribute vec3 aSwim;   // phase, colour, turn
     varying float vTint;
@@ -121,7 +121,7 @@ const VERT = /* glsl */`
       m = m * instanceMatrix;
     #endif
     vec4 wp = m * vec4(p, 1.); vP = wp.xyz; vN = normalize(mat3(m) * n);
-    gl_Position = projectionMatrix * viewMatrix * vec4(wp.x, wp.y * uFlip, wp.zw);
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
 
 const LIGHT = /* glsl */`
@@ -131,7 +131,8 @@ const LIGHT = /* glsl */`
     float dl = dot(n, uSun), sun = max(dl, 0.) * (1. - thin * .5) * .95 + thin * (.3 + .55 * max(-dl, 0.)) , c = caustics(vP, 1.2), d = down(vP);
     vec3 amb = mix(vec3(.10, .16, .17), vec3(.34, .52, .56), smoothstep(-.8, 1., n.y));
     vec3 col = alb * (amb * .85 + vec3(1., .95, .80) * sun * (.48 + c * 1.7)) * d;
-    if (uAir > .5 && uAir < 1.5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(1.2, .62, .25) * pow(1. - max(dot(n, v), 0.), 2.) * .8);   // sunset: light from your side and a warm edge
+    if (uAir > .5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(1.2, .62, .25) * pow(1. - max(dot(n, v), 0.), 2.) * .8);   // sunset: light from your side and a warm edge
+    col += alb * lamps(vP, n, thin) + lampShine(vP, reflect(-v, n), gloss) * spec * .5;
     float fr = pow(1. - max(dot(n, v), 0.), 4.);
     col += surround(reflect(-v, n)) * (fr * .75 + .05) * spec;
     col += vec3(1., .97, .86) * pow(max(dot(n, h), 0.), gloss) * spec * (.6 + c) * (thin > 0. ? .25 : 1.) * d;
@@ -144,7 +145,7 @@ const HERO = /* glsl */`
   varying vec3 vP, vN, vL; varying vec2 vUv; varying float vPart;
   ${LIGHT}
   void main() {
-    vec3 n = normalize(vN); if (gl_FrontFacing == (uFlip < 0.)) n = -n;
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     vec3 v = normalize(cameraPosition - vP), alb, col;
     float alpha = 1., grain = texture2D(uNoise, vL.xy * .9).r, side = sign(vL.z);
     if (vPart < .5) {
@@ -214,7 +215,7 @@ const SMALL = /* glsl */`
   varying vec3 vP, vN, vL; varying vec2 vUv; varying float vPart, vTint;
   ${LIGHT}
   void main() {
-    vec3 n = normalize(vN); if (gl_FrontFacing == (uFlip < 0.)) n = -n;
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     bool warm = vTint > .5; float t = fract(vTint * 2.), y = vPart < .5 ? vUv.y : 0.;
     vec3 back = warm ? mix(vec3(.95, .20, .06), vec3(.95, .12, .28), t) : mix(vec3(.01, .16, .55), vec3(.02, .34, .62), t);
     vec3 belly = warm ? vec3(1., .55, .20) : vec3(.62, .82, .86);

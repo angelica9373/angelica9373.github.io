@@ -90,6 +90,7 @@ export function buildCrabs(answers) {
           if (vK.x > 1.5 && vK.x < 2.5) alb = mix(alb, uCol * .35, smoothstep(.55, 1., vK.y)); }
         float c = caustics(vP, .8), ao = mix(.35, 1., smoothstep(0., .45, vO.y)); vec3 h = normalize(v + uSun);
         vec3 col = alb * (mix(vec3(.10, .15, .16), vec3(.34, .54, .60), n.y * .5 + .5) * ao + vec3(1., .94, .78) * max(dot(n, uSun), 0.) * (.6 + c * 1.6)) * down(vP) * .95;
+        col += alb * lamps(vP, n, 0.) * ao;
         col += (surround(reflect(-v, n)) * (.05 + .5 * pow(1. - max(dot(n, v), 0.), 4.)) + vec3(1.) * pow(max(dot(n, h), 0.), gloss) * (.5 + c)) * spec * ao + uCol * uGlow * .35 * step(vK.x, 3.5);
         gl_FragColor = vec4(inWater(col, vP), 1.); }`,
     })); mesh.frustumCulled = false; mesh.visible = false;

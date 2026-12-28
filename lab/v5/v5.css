@@ -71,6 +71,9 @@ h2 { font-size: clamp(2.25rem, 4.8vw, 3.75rem); margin-bottom: 24px; }
 .tale { position: fixed; z-index: 3; right: var(--edge); bottom: calc(72px + env(safe-area-inset-bottom)); max-width: 24rem; padding: 10px 16px; border-radius: 12px; background: rgb(2 30 52 / .72); font-weight: 600; line-height: 1.35; text-wrap: balance; pointer-events: none; transition: opacity .3s; }
 .tale.is-changing { opacity: 0; }
 
+/* riding the line up: the words get out of the way */
+main, .tale { transition: opacity .4s; } .is-riding main, .is-riding .tale { opacity: 0; }
+
 /* ---------- lists of facts ---------- */
 .h2--long { font-size: clamp(1.9rem, 3.5vw, 2.9rem); line-height: 1.04; margin-top: 8px; }
 .page .role { margin-top: 0; } #top .role { margin-top: 22px; }

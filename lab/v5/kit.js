@@ -9,7 +9,9 @@ export const SURFACE = 0;       // height of the water surface
 export const SUN = new T.Vector3(-0.44, 0.82, 0.34).normalize();
 
 export const SKY_SUN = new T.Vector3(0.34, 0.2, -0.92).normalize(); // low golden sun, for the scene above water
-export const WATERISH = 0, SKY = 1, STORE = 2;                      // the three places light can come from
+export const WATERISH = 0, SKY = 1;                                 // the two places light can come from
+export const SAND = -22.5;                                          // the flat street of the reef market
+export const LAMP = { every: 8.5, y: SAND + 7.6, z: -1.1 };         // its lanterns: spacing, height, distance from you
 
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -88,12 +90,13 @@ export function causticTexture(n = 512) {
 
 // Uniforms every material shares. ocean.js updates them once per frame.
 export const shared = {
-  uT: { value: 0 }, uOff: { value: 0 }, uSun: { value: SUN.clone() }, uAir: { value: 0 }, uFlip: { value: 1 }, uCaus: { value: null }, uNoise: { value: null }, uSlope: { value: null },
+  uT: { value: 0 }, uOff: { value: 0 }, uSun: { value: SUN.clone() }, uAir: { value: 0 }, uCaus: { value: null }, uNoise: { value: null }, uSlope: { value: null },
+  uMk: { value: [0, 0, 0, 0] },             // the reef market: where it is, 1 while it is there, how dark its street is
   uBlob: { value: new Float32Array(16) },   // soft shadows on the sand under the crabs and the fish: x, z, size, strength
 };
 
 export const WATER = /* glsl */`
-  uniform float uT, uOff, uAir, uFlip; uniform vec3 uSun; uniform sampler2D uCaus, uNoise;
+  uniform float uT, uOff, uAir; uniform vec4 uMk; uniform vec3 uSun; uniform sampler2D uCaus, uNoise;
   // colour of open water when you look in direction d
   vec3 waterColor(vec3 d, float camY) {
     float deep = clamp(-camY / 24., 0., 1.);
@@ -103,7 +106,7 @@ export const WATER = /* glsl */`
     vec3 c = mix(mid, low, smoothstep(.10, -.42, d.y));
     c = mix(c, top, smoothstep(.0, .55, d.y));
     float s = max(dot(d, uSun), 0.);
-    return c + vec3(.35, .62, .55) * (pow(s, 5.) * .28 + pow(s, 28.) * .5);
+    return (c + vec3(.35, .62, .55) * (pow(s, 5.) * .28 + pow(s, 28.) * .5)) * mix(vec3(1.), vec3(.42, .40, .58), uMk.z);
   }
   // golden hour sky with soft clouds
   vec3 skyColor(vec3 d) {
@@ -114,13 +117,7 @@ export const WATER = /* glsl */`
     c = mix(c, mix(vec3(.55, .42, .50), vec3(1.25, .86, .60), pow(s, 2.) * .7 + .3), cl);
     return c * .62 + vec3(1.3, .60, .22) * (pow(s, 7.) * .30 + pow(s, 90.) * .8) + vec3(5., 3.6, 2.) * smoothstep(.9988, .9994, s);
   }
-  // a bright store: pale walls, light strips on the ceiling, darker floor
-  vec3 storeColor(vec3 d) {
-    vec3 c = mix(vec3(.13, .10, .08), vec3(.30, .26, .21), smoothstep(-.4, .15, d.y));
-    if (d.y > .02) { vec2 q = d.xz / d.y; float k = smoothstep(.16, .06, abs(fract(q.y * .32 + .2) - .5)) * exp(-length(q) * .16); c = mix(c, vec3(.20, .19, .17), smoothstep(.1, .5, d.y)) + vec3(2.2, 1.95, 1.55) * k; }
-    return c;
-  }
-  vec3 surround(vec3 d) { return uAir < .5 ? waterColor(d, cameraPosition.y) : uAir < 1.5 ? skyColor(d) : storeColor(d); }
+  vec3 surround(vec3 d) { return uAir < .5 ? waterColor(d, cameraPosition.y) : skyColor(d); }
   // light pattern cast by the surface, moving with the waves
   float caustics(vec3 p, float lod) {
     if (uAir > .5) return .32;
@@ -132,10 +129,17 @@ export const WATER = /* glsl */`
   // red light is lost first, then everything fades into the water colour
   vec3 inWater(vec3 c, vec3 p) {
     vec3 v = p - cameraPosition; float d = length(v);
-    if (uAir > 1.5) return mix(c, vec3(.30, .26, .21), 1. - exp(-pow(d * .0095, 2.)));
     if (uAir > .5) return mix(c, vec3(.62, .42, .30), 1. - exp(-d * .004));
     c *= exp(-d * vec3(.028, .008, .006));
     return mix(waterColor(v / d, cameraPosition.y), c, exp(-pow(d * .030, 1.5)));
   }
-  float down(vec3 p) { return uAir > .5 ? 1. : exp(p.y * .020); } // sunlight left at this depth
-`;
+  float down(vec3 p) { return uAir > .5 ? 1. : exp(p.y * .020) * (1. - .50 * uMk.z); } // sunlight left at this depth
+  // 1 on the market's street, 0 out on the reef
+  float market(vec2 p) { float x = p.x - uMk.x; return uMk.y * smoothstep(15., 11., x) * smoothstep(-102., -97., x) * smoothstep(-13., -9., p.y) * smoothstep(34., 26., p.y); }
+  // warm light from the two nearest lanterns
+  vec3 lamps(vec3 p, vec3 n, float wrap) {
+    if (uMk.y < .01 || uAir > .5) return vec3(0.); float x = p.x - uMk.x - LX, k = floor(x / LE), s = 0.;
+    for (int i = 0; i < 2; i++) { float c = clamp(k + float(i), -12., 0.); vec3 l = vec3(c * LE - x, LY - p.y, LZ - p.z); float d = dot(l, l); s += max(mix(dot(n, l) / sqrt(d + .01), 1., .22 + wrap * .4), 0.) / (1. + d * .085); }
+    return vec3(1.40, .74, .32) * s * uMk.y * uMk.z; }
+  vec3 lampShine(vec3 p, vec3 r, float gloss) { if (uMk.z < .01 || uAir > .5) return vec3(0.); float x = p.x - uMk.x - LX; vec3 l = normalize(vec3(clamp(floor(x / LE + .5), -12., 0.) * LE - x, LY - p.y, LZ - p.z)); return vec3(1.9, 1.15, .55) * pow(max(dot(l, r), 0.), gloss * .35) * uMk.z; }
+`.replaceAll("LX", (LAMP.every * 1.5).toFixed(2)).replaceAll("LE", LAMP.every.toFixed(2)).replaceAll("LY", `(${LAMP.y.toFixed(2)})`).replaceAll("LZ", `(${LAMP.z.toFixed(2)})`);
