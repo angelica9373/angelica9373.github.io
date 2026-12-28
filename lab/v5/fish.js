@@ -131,7 +131,7 @@ const LIGHT = /* glsl */`
     float dl = dot(n, uSun), sun = max(dl, 0.) * (1. - thin * .5) * .95 + thin * (.3 + .55 * max(-dl, 0.)) , c = caustics(vP, 1.2), d = down(vP);
     vec3 amb = mix(vec3(.10, .16, .17), vec3(.34, .52, .56), smoothstep(-.8, 1., n.y));
     vec3 col = alb * (amb * .85 + vec3(1., .95, .80) * sun * (.48 + c * 1.7)) * d;
-    if (uAir > .5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(1.2, .62, .25) * pow(1. - max(dot(n, v), 0.), 2.) * .8);   // sunset: light from your side and a warm edge
+    if (uAir > .5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(.95, .90, .74) * pow(1. - max(dot(n, v), 0.), 2.) * .6);   // daylight: light from your side and a sunny edge
     col += alb * lamps(vP, n, thin) + lampShine(vP, reflect(-v, n), gloss) * spec * .5;
     float fr = pow(1. - max(dot(n, v), 0.), 4.);
     col += surround(reflect(-v, n)) * (fr * .75 + .05) * spec;

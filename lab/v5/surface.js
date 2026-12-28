@@ -1,5 +1,5 @@
 // ============================================================
-// Above the water: golden sky and open sea. The fish cuts a wake
+// Above the water: blue sky and open sea. The fish cuts a wake
 // through it, and the rings spread from where it lands.
 // ============================================================
 import * as T from "./vendor/three.js";
@@ -15,7 +15,7 @@ const LAND = [[-0.60, 0.13, 0.062, 0.30], [-0.27, 0.055, 0.026, 0.55], [0.02, 0.
 export const ISLES = /* glsl */`
   vec3 isles(vec3 d, vec3 sky) {
     if (d.y > .10 || d.z > 0.) return sky; float a = atan(d.x, -d.z), n = texture2D(uNoise, vec2(a * 1.9, .37)).r - .5, f = texture2D(uNoise, vec2(a * 11., .71)).r - .5, l = texture2D(uNoise, vec2(a * 41., d.y * 30.)).g - .5; vec3 c = sky; float u, y;
-    ${LAND.map(([a, w, h, z]) => `u = (a - (${a.toFixed(3)})) / ${w.toFixed(3)}; y = ${h.toFixed(3)} * (pow(max(1. - u * u, 0.), .7) * (1. + n * 1.5 + f * .55 + l * .22)); c = mix(c, mix(vec3(.060, .030, .026) * (1. + l), sky * vec3(.86, .74, .70), ${z.toFixed(2)} + .25 * smoothstep(.02, .0, d.y)), smoothstep(-.0008, .0008, y - d.y));`).join("\n    ")}
+    ${LAND.map(([a, w, h, z]) => `u = (a - (${a.toFixed(3)})) / ${w.toFixed(3)}; y = ${h.toFixed(3)} * (pow(max(1. - u * u, 0.), .7) * (1. + n * 1.5 + f * .55 + l * .22)); c = mix(c, mix(mix(vec3(.035, .10, .055), vec3(.12, .20, .08), l + .5), sky * vec3(.60, .78, .88), ${z.toFixed(2)} + .25 * smoothstep(.02, .0, d.y)), smoothstep(-.0008, .0008, y - d.y));`).join("\n    ")}
     return c; }`;
 
 export function buildSurface(light) {
@@ -43,13 +43,13 @@ export function buildSurface(light) {
         vec3 n = normalize(vec3(-s.x, 1., -s.y)); float soft = sqrt(rough.y), fr = .02 + .98 * pow(1. - clamp(dot(n, -v), 0., 1.), 5.) / (1. + soft * 7.);
         vec3 rf = reflect(v, n); rf.y = abs(rf.y) + soft * .35; rf = normalize(rf);
         // dark water, and light glowing through the crests that stand against the sun
-        vec3 body = mix(vec3(.010, .030, .038), vec3(.030, .085, .080), clamp(w.x * 2.4 + .5, 0., 1.)) + vec3(.50, .26, .06) * pow(max(dot(v, normalize(uSun + n * .35)), 0.), 5.) * clamp(w.x * 2. + .35 - s.y * .8, 0., 1.) * .45;
+        vec3 body = mix(vec3(.004, .075, .125), vec3(.012, .22, .26), clamp(w.x * 2.4 + .5, 0., 1.)) + vec3(.05, .46, .42) * pow(max(dot(v, normalize(uSun + n * .35)), 0.), 5.) * clamp(w.x * 2. + .35 - s.y * .8, 0., 1.) * .45;
         vec3 c = mix(body, isles(rf, min(skyColor(rf), vec3(2.6))), min(fr, .92));
         // the sun on every ripple that tilts the right way: close up you see each one, far away they melt into a road of gold
         vec3 h = normalize(uSun - v); vec2 e = -h.xz / h.y - s; float g = exp(-.5 * (e.x * e.x / rough.x + e.y * e.y / rough.y)) / (6.283 * sqrt(rough.x * rough.y));
-        c += vec3(1.95, .90, .20) * min(g * (.02 + .98 * pow(1. - max(dot(h, uSun), 0.), 5.)) / max(-v.y, .07) * .036, 4.);
-        float foam = (wake * .75 + hug * .9 + trail * .8) * smoothstep(.34, .62, texture2D(uNoise, vec2(o.x * .28 - uT * .55, o.y * .5)).r + .16 * hug) + ring * .07; c = mix(c, vec3(1., .70, .42), clamp(foam, 0., .75) * (.3 + .5 * texture2D(uNoise, q * .35 - uT * .03).r));
-        gl_FragColor = vec4(mix(c, skyColor(normalize(vec3(v.x, .008, v.z))) * vec3(.92, .84, .80), (1. - exp(-pow(d / 300., 2.))) * .9), 1.);
+        c += vec3(1.45, 1.50, 1.36) * min(g * (.02 + .98 * pow(1. - max(dot(h, uSun), 0.), 5.)) / max(-v.y, .07) * .036, 4.);
+        float foam = (wake * .75 + hug * .9 + trail * .8) * smoothstep(.34, .62, texture2D(uNoise, vec2(o.x * .28 - uT * .55, o.y * .5)).r + .16 * hug) + ring * .07; c = mix(c, vec3(.95, 1., 1.), clamp(foam, 0., .75) * (.3 + .5 * texture2D(uNoise, q * .35 - uT * .03).r));
+        gl_FragColor = vec4(mix(c, skyColor(normalize(vec3(v.x, .008, v.z))) * vec3(.84, .92, .96), (1. - exp(-pow(d / 300., 2.))) * .9), 1.);
       }`,
   })); sea.frustumCulled = false; group.push(sea);
 

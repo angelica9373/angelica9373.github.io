@@ -165,7 +165,7 @@ export function createOcean(canvas, { light, reduced, answers }) {
       float a = above(vUv, uAsp, uT); vec2 u = vUv; vec3 c;
       if (a > 0.) { u.y += .05 * exp(-a * 55.); c = texture2D(tA, u).rgb; gl_FragDepth = texture2D(tAD, u).r; }
       else { u.y -= .10 * exp(a * 38.); c = texture2D(tB, u).rgb * mix(1., .55, exp(a * 60.)); gl_FragDepth = texture2D(tBD, u).r; }
-      c += vec3(1.1, .72, .36) * exp(-pow((a - .004) * 260., 2.)) * .38; gl_FragColor = vec4(c, 1.);
+      c += vec3(.75, .95, .95) * exp(-pow((a - .004) * 260., 2.)) * .38; gl_FragColor = vec4(c, 1.);
     }`, { tA: tex(air), tAD: { value: air.depthTexture }, tB: tex(main), tBD: { value: main.depthTexture }, uT: shared.uT, uAsp: { value: 1 }, uLine });
   pBoth.depthTest = pBoth.depthWrite = true; pBoth.depthFunc = 1;   // (always)
   const pFar = post(`uniform sampler2D tA; uniform vec2 uTx; ${DEPTH} void main() { vec4 s = vec4(0.); for (int i = 0; i < 4; i++) { vec2 u = vUv + uTx * (vec2(i & 1, i >> 1) * 2. - 1.); float w = coc(dist(u)) + .002; s += vec4(min(texture2D(tA, u).rgb, vec3(6.)) * w, w); } gl_FragColor = s * .25; }`, { tA: tex(main), tD: { value: main.depthTexture }, uTx: { value: new T.Vector2() }, ...lens });

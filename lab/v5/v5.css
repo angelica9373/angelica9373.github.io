@@ -47,11 +47,11 @@ main { position: relative; z-index: 2; pointer-events: none; }
 .col--wide { width: min(100%, 38rem); }
 /* soft shade over the scene on the words' side, so they stay readable over bright water */
 body::before { content: ""; position: fixed; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(2 30 52 / .82), rgb(2 30 52 / .66) 32%, transparent 62%), linear-gradient(0deg, rgb(2 30 52 / .7), transparent 150px), linear-gradient(rgb(2 30 52 / .4), transparent 130px); }
-/* the same shade in dusk colours, for the sunset page */
-body::after { content: ""; position: fixed; z-index: 1; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgb(28 13 14 / .78), rgb(28 13 14 / .58) 30%, transparent 60%), linear-gradient(0deg, rgb(28 13 14 / .7), transparent 150px), linear-gradient(rgb(28 13 14 / .32), transparent 110px); }
+/* the same shade a little lighter, for the bright day above the water */
+body::after { content: ""; position: fixed; z-index: 1; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgb(2 34 58 / .70), rgb(2 34 58 / .46) 28%, transparent 56%), linear-gradient(0deg, rgb(2 34 58 / .7), transparent 150px), linear-gradient(rgb(2 34 58 / .30), transparent 100px); }
 body::before, body::after, .trail::before { transition: opacity .5s; }
 .is-top body::before { opacity: 0; } .is-top body::after { opacity: 1; }
-.is-top .trail::before { background: linear-gradient(transparent, rgb(24 12 14 / .9) 40px); } .is-top .tale { background: rgb(28 13 14 / .66); }
+.is-top .trail::before { background: linear-gradient(transparent, rgb(2 28 48 / .9) 40px); } .is-top .tale { background: rgb(2 34 58 / .66); }
 h1, h2 { font-stretch: 125%; font-weight: 750; line-height: .98; letter-spacing: -.025em; text-wrap: balance; }
 h1 { font-size: clamp(3rem, 7.4vw, 5.75rem); }
 h2 { font-size: clamp(2.25rem, 4.8vw, 3.75rem); margin-bottom: 24px; }
@@ -147,7 +147,7 @@ body:not(.no-3d) .story.is-open { visibility: inherit; opacity: 1; scale: 1; tra
   .tale { display: none; } .col::before { content: attr(data-tale); display: block; margin-bottom: 10px; font-size: .9375rem; line-height: 1.35; font-weight: 600; color: var(--foam-soft); text-wrap: balance; }
   .story { padding: 20px 22px 14px; } body:not(.no-3d) .story { max-height: calc(100svh - 170px); }
   body::before { background: linear-gradient(0deg, rgb(2 30 52 / .92), rgb(2 30 52 / .78) 46%, transparent 68%), linear-gradient(rgb(2 30 52 / .78), rgb(2 30 52 / .5) 70px, transparent 130px); }
-  body::after { background: linear-gradient(0deg, rgb(28 13 14 / .9), rgb(28 13 14 / .66) 44%, transparent 68%), linear-gradient(rgb(28 13 14 / .78), rgb(28 13 14 / .5) 70px, transparent 130px); }
+  body::after { background: linear-gradient(0deg, rgb(2 34 58 / .9), rgb(2 34 58 / .66) 44%, transparent 68%), linear-gradient(rgb(2 34 58 / .78), rgb(2 34 58 / .5) 70px, transparent 130px); }
   .trail a { font-size: 0; padding: 0; min-height: 24px; }
   .trail .is-now { font-size: .8125rem; padding-top: 8px; white-space: nowrap; }
 }

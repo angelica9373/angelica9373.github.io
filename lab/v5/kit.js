@@ -8,7 +8,7 @@ export const PERIOD = 128;      // the reef repeats every 128 units, so the fish
 export const SURFACE = 0;       // height of the water surface
 export const SUN = new T.Vector3(-0.44, 0.82, 0.34).normalize();
 
-export const SKY_SUN = new T.Vector3(0.18, 0.135, -0.97).normalize(); // low golden sun, for the scene above water
+export const SKY_SUN = new T.Vector3(0.18, 0.165, -0.97).normalize(); // the sun over the sea, low enough to light up the ripples, for the scene above water
 export const WATERISH = 0, SKY = 1;                                 // the two places light can come from
 export const SAND = -22.5;                                          // the flat street of the reef market
 export const LAMP = { every: 8.5, y: SAND + 7.6, z: -1.1 };         // its lanterns: spacing, height, distance from you
@@ -144,14 +144,15 @@ export const WATER = /* glsl */`
     float s = max(dot(d, uSun), 0.);
     return (c + vec3(.35, .62, .55) * (pow(s, 5.) * .28 + pow(s, 28.) * .5)) * mix(vec3(1.), vec3(.42, .40, .58), uMk.z);
   }
-  // sunset: gold at the horizon, dusk overhead, long lit clouds
+  // a bright day: pale haze at the horizon, deep blue overhead, sunlit white clouds
+  float cloud(vec2 q) { return texture2D(uNoise, q).r * .60 + texture2D(uNoise, q * 2.7 + .3).g * .25 + texture2D(uNoise, q * 6.3 + .7).r * .15; }
   vec3 skyColor(vec3 d) {
     float y = max(d.y, 0.), s = max(dot(d, uSun), 0.);
-    vec3 c = mix(vec3(.98, .37, .11), vec3(.78, .29, .14), smoothstep(0., .16, y)); c = mix(c, vec3(.36, .23, .24), smoothstep(.10, .42, y)); c = mix(c, vec3(.11, .13, .22), smoothstep(.30, .95, y));
-    vec2 q = d.xz / (y + .13) * vec2(.055, .10) + vec2(uT * .0010, 0.); float n = texture2D(uNoise, q).r * .62 + texture2D(uNoise, q * 2.6 + .3).g * .28 + texture2D(uNoise, q * 7.1 + .7).r * .10;
-    float cl = smoothstep(.42, .60, n) * smoothstep(.0, .11, y), rim = smoothstep(.40, .47, n) * smoothstep(.58, .47, n);
-    c = mix(c, mix(vec3(.25, .15, .17), vec3(.95, .42, .16), .10 + .75 * pow(s, 10.)), cl * .92) + vec3(1., .52, .22) * rim * smoothstep(.0, .13, y) * (.14 + .9 * pow(s, 9.));
-    return c * .62 + vec3(1.05, .30, .035) * (pow(s, 8.) * .30 + pow(s, 60.) * .85) + vec3(1.2, .8, .25) * pow(s, 700.) * .8 + vec3(8., 6.2, 3.2) * smoothstep(.99945, .99962, s);
+    vec3 c = mix(vec3(.24, .50, .66), vec3(.045, .24, .56), smoothstep(0., .22, y)); c = mix(c, vec3(.012, .085, .34), smoothstep(.16, .75, y));
+    // heaped clouds: more of them low down, bright on top, blue-grey underneath
+    vec2 q = vec2(atan(d.x, -d.z) * .62 + uT * .0008, y * 1.15); float n = cloud(q), up = cloud(q + vec2(.004, .030)), cl = smoothstep(.49, .57, n - max(y - .12, 0.) * .32) * smoothstep(.0, .035, y);
+    c = mix(c, mix(vec3(.34, .50, .68), vec3(1.55, 1.62, 1.62), clamp(.62 + (n - up) * 5.5, 0., 1.)) * (.80 + .5 * pow(s, 8.)), cl * mix(.55, .95, smoothstep(.02, .12, y)));
+    return c + vec3(.78, .86, .82) * (pow(s, 16.) * .10 + pow(s, 140.) * .50) + vec3(8., 7.6, 6.6) * smoothstep(.99945, .99962, s);
   }
   vec3 surround(vec3 d) { return uAir < .5 ? waterColor(d, cameraPosition.y) : skyColor(d); }
   // light pattern cast by the surface, moving with the waves
@@ -165,7 +166,7 @@ export const WATER = /* glsl */`
   // red light is lost first, then everything fades into the water colour
   vec3 inWater(vec3 c, vec3 p) {
     vec3 v = p - cameraPosition; float d = length(v);
-    if (uAir > .5) return mix(c, vec3(.80, .42, .20), 1. - exp(-d * .004));
+    if (uAir > .5) return mix(c, vec3(.26, .52, .68), 1. - exp(-d * .004));
     c *= exp(-d * vec3(.028, .008, .006));
     return mix(waterColor(v / d, cameraPosition.y), c, exp(-pow(d * .030, 1.5)));
   }
