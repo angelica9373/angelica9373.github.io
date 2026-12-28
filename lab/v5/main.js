@@ -15,8 +15,11 @@ function chapterAt(y) {
   for (let i = 0; i < tops.length; i++) { if (y <= tops[i][1] + 1) return i === 0 || y >= tops[i][0] - 1 ? i : i - (tops[i][0] - y) / Math.max(1, tops[i][0] - tops[i - 1][1]); }
   return tops.length - 1;
 }
+const tale = $(".tale"); cols.forEach((c, i) => { c.dataset.tale = pages[i].dataset.tale; });   // phones show the line above each heading
+let told = -1, telling = 0;
 function onScroll() {
   target = chapterAt(scrollY); const here = Math.round(target);
+  if (here !== told) { const first = told < 0; told = here; clearTimeout(telling); tale.classList.add("is-changing"); telling = setTimeout(() => { tale.textContent = pages[here].dataset.tale; tale.classList.remove("is-changing"); }, first ? 0 : 420); }
   // words fade out between pages, so you never read two at once
   cols.forEach((c, i) => { const d = Math.abs(target - i), o = clamp(1.25 - d * 2.6, 0, 1); c.style.opacity = o; c.style.visibility = o ? "visible" : "hidden"; });
   let now = 0; steps.forEach((a, i) => { if (+a.dataset.from <= here) now = i; });
@@ -90,19 +93,22 @@ addEventListener("keydown", (e) => {
 });
 
 // ---------- crab stories: one card open at a time ----------
-const stories = $$(".story"), asks = $$(".asks button"), FAQ = pages.findIndex((p) => p.id === "questions"); let open = -1;
-function openStory(i) {
-  open = i === open ? -1 : i; ocean?.pick(open); if (open >= 0 && ocean) placeStory(ocean.crabs());
-  stories.forEach((s, j) => { s.classList.toggle("is-open", j === open); if (j === open) s.scrollTop = 0; asks[j].setAttribute("aria-expanded", j === open); });
+const stories = $$(".story"), asks = $$(".asks button"), FAQ = pages.findIndex((p) => p.id === "questions"); let open = -1, reveal = 0;
+function openStory(i, focus = false) {
+  const was = open; open = i === open ? -1 : i; ocean?.pick(open); clearTimeout(reveal); if (was >= 0) stories[was].classList.remove("is-open");
+  asks.forEach((b, j) => b.setAttribute("aria-expanded", j === open));
+  // the crab pulls the answer out from behind its card first, then the readable card takes its place
+  if (open >= 0) reveal = setTimeout(() => { const s = stories[open]; if (ocean) placeStory(ocean.crabs(), true); s.scrollTop = 0; s.classList.add("is-open"); if (focus) s.focus({ preventScroll: true }); }, ocean && !reduced ? 600 : 0);
 }
-asks.forEach((b, i) => b.addEventListener("click", () => { openStory(i); if (open === i) stories[i].focus({ preventScroll: true }); }));
+asks.forEach((b, i) => b.addEventListener("click", () => openStory(i, true)));
 stories.forEach((s, i) => s.querySelector(".story__close").addEventListener("click", () => { openStory(-1); asks[i].focus({ preventScroll: true }); }));
 addEventListener("keydown", (e) => { if (e.key === "Escape" && open >= 0) { const i = open; openStory(-1); asks[i].focus({ preventScroll: true }); } });
 addEventListener("scroll", () => { if (open >= 0 && Math.abs(target - FAQ) > 0.3) openStory(-1); }, { passive: true });
 // keep the open card in the crab's claws, but always fully on screen
-function placeStory(spots) {
+function placeStory(spots, first = false) {
   const s = stories[open]; if (!s || !spots) return; const w = s.offsetWidth, h = s.offsetHeight, tall = innerWidth / vh < 0.85;
   const x = tall ? innerWidth / 2 : clamp(((spots[open][0] + 1) / 2) * innerWidth, w / 2 + 20, innerWidth - w / 2 - 20), y = clamp(((1 - spots[open][1]) / 2) * vh, h + 84, vh - 80);
+  if (first) { s.style.setProperty("--from", (spots[open][2] * innerWidth / 2 / w).toFixed(3)); s.style.setProperty("--shift", `${(((spots[open][0] + 1) / 2) * innerWidth - x).toFixed(1)}px`); s.offsetWidth; }   // start at the size and place of the small card
   s.style.setProperty("--x", `${x.toFixed(1)}px`); s.style.setProperty("--y", `${y.toFixed(1)}px`);
 }
 
@@ -111,7 +117,7 @@ function placeStory(spots) {
   const canvas = $("#ocean");
   try {
     const { createOcean } = await import("./ocean.js");
-    ocean = createOcean(canvas, { light: touch || innerWidth < 720, reduced });
+    ocean = createOcean(canvas, { light: touch || innerWidth < 720, reduced, answers: stories.map((s) => [s.querySelector("h3").textContent, [...s.querySelectorAll("p")].map((p) => p.textContent).join(" ")]) });
   } catch (err) { console.warn("3D scene unavailable, showing the still version.", err); ocean = null; document.body.classList.add("no-3d"); return; }
 
   const at = (e, f) => f((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);

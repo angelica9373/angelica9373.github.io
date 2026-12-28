@@ -59,6 +59,7 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 ## v5: `v5/`
 The fish journey, video game look: a second take on the same resume site, to compare with v4. Thirteen pages: surface (the fish leaps), open ocean, reef (2), the catch, grocery store (5 projects), seafood counter, ocean floor (crab FAQ) and contact, which loops to the top.
 - `v5/index.html` + `v5/v5.css`: all the words and the page styling. Each `<section class="page">` is one page and one camera shot.
+- The story: one line per page in `data-tale` on each section. The red crab (`pal` in `ocean.js`) meets the fish on the reef, grabs the fishing line, rides the ball of water and escapes with it.
 - `v5/main.js`: scrolling. A normal scroll glides to the next page, a slow one moves freely (`push > 55` is the line between them, `LONG` is how long the big trips take). Also the crab stories.
 - `v5/ocean.js`: the journey. `SHOTS` at the top holds one camera shot per page (depth, distance, angle, where the fish rests). Also how the fish swims, the lure, small fish, bubbles, foam between places and lens effects. Lowers its resolution by itself on slow devices.
 - `v5/surface.js`: golden sky, sea and the fish's wake. `v5/crab.js`: the three crabs; the short text on their cards is in `CARDS`, the full answers are the `.story` cards in `index.html`. `v5/fish.js`: the mahi-mahi. `v5/reef.js`: sand, rock and corals.

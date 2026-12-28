@@ -21,7 +21,7 @@ const SHOTS = [
   { y: -8.0, dist: 8.8, around: -0.36, lift: -0.06, at: [0.38, 0.04], tall: [-0.05, 0.46], blur: 0.6 },                       // 1 open ocean, About
   { y: -17.0, dist: 8.8, around: 0.24, lift: 0.15, at: [0.38, 0.12], tall: [-0.10, 0.52], blur: 0.35 },                       // 2 reef, experience
   { y: -16.4, dist: 9.4, around: -0.40, lift: 0.20, at: [0.40, 0.10], tall: [-0.02, 0.52], blur: 0.35 },                      // 3 reef, earlier roles
-  { y: -8.5, dist: 10.2, around: 0.10, lift: -0.10, at: [0.48, 0.0], tall: [0.18, 0.44], blur: 0.7 },                          // 4 the catch
+  { y: -8.5, dist: 10.2, around: 0.10, lift: -0.10, at: [0.48, 0.0], tall: [0.18, 0.44], blur: 0.35 },                          // 4 the catch
   { y: 3.9, dist: 11.8, around: -0.90, lift: 0.05, at: [0.40, 0.0], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },         // 5 to 9 grocery store
   { y: 3.9, dist: 11.4, around: -1.10, lift: 0.16, at: [0.42, -0.04], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },
   { y: 3.9, dist: 11.8, around: -0.84, lift: -0.02, at: [0.40, 0.02], tall: [0.0, 0.42], blur: 0.7, T: { dist: 13.6, around: -1.26 } },
@@ -38,7 +38,7 @@ const ENTER = { [SHOP]: { dist: 13, around: -1.4 }, [FLOOR]: { y: -10, lift: -0.
 
 const QUAD = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
-export function createOcean(canvas, { light, reduced }) {
+export function createOcean(canvas, { light, reduced, answers }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.autoClear = false; renderer.setClearColor(0x000000, 0);
   shared.uCaus.value = causticTexture(); shared.uNoise.value = noiseTexture(); shared.uSlope.value = slopeTexture(shared.uNoise.value);
@@ -97,7 +97,8 @@ export function createOcean(canvas, { light, reduced }) {
         vec3 c = a * (.35 + .8 * max(dot(n, uSun), 0.) * (.6 + caustics(vP, 1.)) + surround(r) * 1.4 + s * 3.); if (vA < .5) c = a * .75; gl_FragColor = vec4(inWater(c, vP), 1.); }`,
     })); return m;
   })();
-  const crabs = buildCrabs(); crabs.forEach((c) => scene.add(c.mesh));
+  const crabs = buildCrabs(answers), pal = crabs.pop(); crabs.forEach((c) => scene.add(c.mesh)); scene.add(pal.mesh); // pal: the crab that comes along for the ride
+  const palAt = new T.Vector3();
   // a sandy clearing in the reef for the crabs
   let clearing = 0; { let best = 1e9; for (let o = 0; o < PERIOD; o += 2) { let v = 0; for (let x = -2; x <= 8; x += 2) for (let z = -1; z <= 4; z += 1.5) v += mound(x - o + PERIOD * 4, z); if (v < best) { best = v; clearing = o; } } }
   let store = null; const openStore = () => { if (!store) { store = buildStore(light, renderer); store.uMirror.value = mirror.texture; resize(); renderer.compile(store.scene, camera); } return store; };
@@ -257,7 +258,7 @@ export function createOcean(canvas, { light, reduced }) {
 
     const now = inStore ? STORE : camera.position.y > 0.05 ? SKY : WATERISH;
     if (now !== place) {
-      place = now; fresh = true; shared.uAir.value = now; shared.uSun.value.copy(now === SKY ? SKY_SUN : SUN); (now === STORE ? store.scene : scene).add(hero, bubbles);
+      place = now; fresh = true; shared.uAir.value = now; shared.uSun.value.copy(now === SKY ? SKY_SUN : SUN); (now === STORE ? store.scene : scene).add(hero, bubbles, pal.mesh);
       above.group.forEach((o) => { o.visible = now === SKY; }); surface.visible = shoal.visible = dust.visible = now === WATERISH; reef.objs.forEach((o) => { o.visible = now === WATERISH; });
     }
     const cross = Math.exp(-Math.pow((camera.position.y - 0.05) / 0.55, 2)) * (inStore ? 0 : 1), pass45 = Math.max(0, 1 - Math.abs(c - CATCH - 0.5) / 0.2), pass1011 = Math.max(0, 1 - Math.abs(c - COUNTER - 0.5) / 0.2);
@@ -356,11 +357,25 @@ export function createOcean(canvas, { light, reduced }) {
       const d = goal - b.x, v = clamp(d * 1.5, -2.3, 2.3); b.x += v * dt;
       const s = tall ? 0.62 : 1.0, y = height(b.x - off, z), busy = clamp(Math.abs(v), 0, 1); b.mesh.position.set(b.x, y, z); b.mesh.scale.set(s, s, s); b.mesh.rotation.set(0, clamp((camera.position.x - b.x) * 0.07, -0.4, 0.4) + Math.sin(time * 0.5 + i) * 0.05, (height(b.x + 0.5 - off, z) - height(b.x - 0.5 - off, z)) * 0.8);
       blobs.set([b.x, z, 1.05 * s, 0.75], i * 4);
-      b.show += ((picked === i ? 0 : 1) - b.show) * ease(12); b.paper.scale.set(b.show, b.show, 1); b.paper.visible = b.show > 0.02; b.paper.rotation.z = Math.sin(time * 1.4 + i * 2) * 0.025 + busy * Math.sin(b.u.uStep.value) * 0.05; b.paper.position.y = CARD.y + Math.sin(b.u.uStep.value * 2) * 0.025 * busy;
-      tmp.set(b.x, y + 1.15 * s, z + 0.37 * s); const far = tmp.distanceTo(camera.position), hy = s / half(far); tmp.project(camera); b.sx = tmp.x; b.sy = tmp.y; tmp.set(b.x, y + (CARD.y + 0.05) * s, z + 0.37 * s).project(camera); b.lx = tmp.x; b.ly = tmp.y;
+      // the answer rises from behind the question, comes around to the front, and the page takes over from there
+      b.pull = clamp(b.pull + (picked === i ? dt : -dt) / (reduced ? 0.01 : 0.62)); const q = b.pull, rise = smooth(0, 0.55, q) - smooth(0.62, 1, q), front = smooth(0.5, 0.68, q); b.answer.visible = q > 0 && q < 1; b.answer.position.set(Math.sin(q * Math.PI) * 0.12, CARD.y + rise * CARD.h * 0.98, 0.30 + front * 0.2); b.answer.rotation.z = Math.sin(q * Math.PI) * -0.10; b.u.uPull.value = Math.sin(clamp(q / 0.7) * Math.PI);
+      b.paper.rotation.z = Math.sin(time * 1.4 + i * 2) * 0.025 + busy * Math.sin(b.u.uStep.value) * 0.05; b.paper.position.y = CARD.y + Math.sin(b.u.uStep.value * 2) * 0.025 * busy;
+      tmp.set(b.x, y + 1.15 * s, z + 0.37 * s); const far = tmp.distanceTo(camera.position), hy = s / half(far); tmp.project(camera); b.sx = tmp.x; b.sy = tmp.y; tmp.set(b.x, y + (CARD.y + 0.05) * s, z + 0.37 * s).project(camera); b.lx = tmp.x; b.ly = tmp.y; b.wide = (CARD.w * hy) / camera.aspect;
       const near = cursor.on > 0.2 && Math.abs(cursor.x - b.sx) * camera.aspect < hy * 0.9 && Math.abs(cursor.y - b.sy) < hy * 1.08; if (near) hover = i;
       b.u.uStep.value += Math.abs(v) * dt * 7 + dt * 0.3; b.u.uWalk.value += (busy - b.u.uWalk.value) * ease(6); b.wave += ((near || picked === i ? 1 : 0) - b.wave) * ease(8); b.u.uWave.value = b.wave; b.u.uGlow.value = b.wave;
     });
+    // ---------- the red crab's own journey: meets the fish on the reef, grabs the line, rides the ball, escapes ----------
+    { const m = pal.mesh, ps = tall ? 0.55 : 0.62; let walk = 0, wave = 0.5 + 0.5 * Math.sin(time * 0.8); m.visible = false; m.rotation.set(0, 0, 0);
+      if (place === WATERISH && c > 2.25 && c < CATCH + 0.5) {
+        const z = tall ? -10.5 : -5, d = shot.dist - z, wide = half(d) * camera.aspect, x = look.x + lerp(1.5, tall ? 0.25 : 0.42, smooth(2.35, 2.95, c)) * wide * 1.0, up2 = smooth(3.4, 3.9, c), y = height(x - off, z); palAt.set(x, y, z); if (tall) palAt.copy(pos).add(tmp2.set(0.1 + (1 - smooth(2.35, 2.95, c)) * 7, 0.62, 0.32));   // on phones the words cover the sand, so it rides on the fish's back
+        if (up2 > 0) palAt.lerp(tmp.copy(lure.position).add(tmp2.set(0, 0.62, 0.05)), up2); m.position.copy(palAt); m.visible = true; walk = tall ? 0.2 : 1 - up2; wave = lerp(wave, 0.3, up2);
+        m.rotation.set(0, az * 0.8 + 0.25 * walk, up2 * Math.sin(time * 1.6) * 0.16 + (1 - up2) * (height(x + 0.4 - off, z) - height(x - 0.4 - off, z)) * 0.8); if (up2 < 0.5 && !tall) blobs.set([x, z, 1.05 * ps, 0.75 * (1 - up2 * 2)], 0);
+      } else if (place === STORE) {
+        const jump2 = smooth(COUNTER - 0.6, COUNTER - 0.02, c), out = smooth(COUNTER + 0.03, COUNTER + 0.45, c), ride = Math.sin(time * 1.9) * 0.03; tmp.copy(burst ? ball : pos).add(tmp2.set(0.1, 1.93 + ride - Math.abs(ballV.y) * 0.03, 0.15));
+        palAt.set(COUNTER_X - (tall ? 1.15 : 2.5), store.bed(tall ? 1.3 : 0.1) + 0.02, tall ? 1.3 : 0.15); m.position.copy(tmp).lerp(palAt, jump2); m.position.y += Math.sin(jump2 * Math.PI) * 1.8 + out * 7.2; m.position.x -= out * 1.2; m.position.z += out * 2.4;
+        m.rotation.set(0, az + Math.sin(time * 0.7) * 0.25, Math.sin(time * 1.3) * 0.07 * (1 - jump2) + ballV.x * -0.04 + out * 1.4); m.visible = true; walk = 0.35 + out * 0.6; wave = Math.max(wave * 0.8, out);
+      }
+      const grow = place === WATERISH ? lerp(tall ? 0.45 : 1.15, ps, smooth(3.4, 3.9, c)) : ps; m.scale.set(grow, grow, grow); pal.wave += (wave - pal.wave) * ease(5); pal.u.uWave.value = pal.wave; pal.u.uWalk.value += (walk - pal.u.uWalk.value) * ease(6); pal.u.uStep.value += dt * (0.4 + walk * (place === STORE ? 3 : 9)); }
     { const y = height(pos.x - off, pos.z), up2 = pos.y - y; blobs.set([pos.x + 0.54 * up2, pos.z - 0.41 * up2, 1.5 + up2 * 0.12, place === WATERISH ? 0.6 * smooth(9, 2, up2) : 0], 12); }
 
     // ---------- bubbles under water, drops above it ----------
@@ -409,7 +424,7 @@ export function createOcean(canvas, { light, reduced }) {
     jump(to) { chapter = lastChapter = to; fresh = true; },
     warmUp: openStore,
     // the crabs: where they hold their cards, which one is under the cursor, which story is open
-    crabs: () => (place === WATERISH && chapter > FLOOR - 0.4 && chapter < FLOOR + 0.3 ? crabs.map((b) => [b.lx, b.ly]) : null),
+    crabs: () => (place === WATERISH && chapter > FLOOR - 0.4 && chapter < FLOOR + 0.3 ? crabs.map((b) => [b.lx, b.ly, b.wide]) : null),
     crabAt: () => hover,
     pick(i) { picked = i; },
   };
