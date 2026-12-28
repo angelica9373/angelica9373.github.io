@@ -89,7 +89,8 @@ main { position: relative; z-index: 5; }
 
 /* ---------- sections ---------- */
 .gap { height: 52svh; }
-.sec { padding: 0 var(--pad); }
+.sec { padding: 0 var(--pad); scroll-margin-top: 88px; }
+.hero .tags li { background: rgba(4, 9, 12, .7); }
 .sec__text { max-width: 38rem; padding-right: 28px; }
 .sec__depth { margin: 0 0 14px; font: 400 .75rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
 .sec h2 { margin: 0 0 20px; font: 600 clamp(2.4rem, 10vw, 5rem)/.95 var(--sans); letter-spacing: -.04em; }
