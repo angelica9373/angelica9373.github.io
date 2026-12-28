@@ -53,3 +53,12 @@ Built from the v4 design brief. Everything in the scene is glowing characters; e
 - Other sea creatures (`_critSeed`/`_critStep`/`_critDraw` in `deep.js`): jellyfish in the upper water, an eel in the middle, an anglerfish lure in the deep, drawn into the fish image. Gentle swells keep rolling at the surface.
 - The Resume button still points at the placeholder `assets/resume.pdf`.
 - Resume button still points to the placeholder `assets/resume.pdf` until the one-page public resume is added.
+
+## v5: `v5/`
+The fish journey, video game look: a second take on the same resume site, to compare with v4. Built so far: open ocean (name, About) and a first look at the reef.
+- `v5/index.html` + `v5/v5.css`: all the words and the page styling. Each `data-chapter` section is one camera shot.
+- `v5/ocean.js`: camera shots (`SHOTS` at the top: depth, distance, angle, where the fish rests), how the fish follows the cursor, small fish, bubbles, light shafts and lens effects. Lowers its resolution by itself on slow devices.
+- `v5/fish.js`: the mahi-mahi, shaped from side and top outlines (`heroGeometry`) and coloured in the `HERO` shader.
+- `v5/reef.js`: sand, rock and corals. Coral colours are in `PALETTE`; how many of each is in the `plant(...)` lines.
+- `v5/kit.js`: water colours, sunlight direction, and the generated light and noise textures.
+- `v5/vendor/three.js`: trimmed build of three r188. No image or model files; everything is generated in code.

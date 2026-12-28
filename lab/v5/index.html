@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Angelica Mora · Business Analyst, BI and Automation</title>
+  <meta name="description" content="Angelica Mora, Business Analyst working in business intelligence and automation. I find the problem, then build the fix.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0B6E8C">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+  <link rel="stylesheet" href="v5.css">
+</head>
+<body>
+  <!-- The game scene. Hidden from screen readers; every word is in the HTML below. -->
+  <canvas id="ocean" class="ocean" aria-hidden="true"></canvas>
+
+  <header class="bar">
+    <nav class="bar__nav" aria-label="Sections">
+      <a href="#about">About</a>
+      <a href="../v4/#experience">Experience</a>
+      <a href="../v4/#projects">Projects</a>
+      <a href="../v4/#contact">Contact</a>
+    </nav>
+    <a class="btn btn--small" href="../../assets/resume.pdf" target="_blank" rel="noopener">Resume</a>
+  </header>
+
+  <main>
+    <section class="hero" id="top" data-chapter aria-labelledby="name">
+      <div class="col">
+        <h1 id="name">Angelica Mora</h1>
+        <p class="role">Business Analyst · BI and automation</p>
+        <p class="lead">I find the problem, then build the fix.</p>
+        <div class="actions">
+          <a class="btn" href="#about">Follow the fish</a>
+          <a class="btn btn--quiet" href="https://www.linkedin.com/in/angelica-mora1" target="_blank" rel="noopener">LinkedIn</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="about" data-chapter aria-labelledby="h-about">
+      <div class="col">
+        <h2 class="rise" id="h-about">About</h2>
+        <p class="lead rise">I'm a business analyst who keeps business applications and data working for the people who rely on them: the apps, the pipelines behind them and the dashboards on top.</p>
+        <p class="rise">I watch how work really happens, map a few solutions, try one and improve it with the people who use it.</p>
+        <p class="rise">I'm based in Southern California, and I speak English and Spanish.</p>
+        <dl class="stats rise">
+          <div><dt>less store research time</dt><dd>90%+</dd></div>
+          <div><dt>less manual review time</dt><dd>97%</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="sec sec--end" id="reef" data-chapter aria-labelledby="h-reef">
+      <div class="col">
+        <h2 class="rise" id="h-reef">The reef is next</h2>
+        <p class="lead rise">My experience will live down here, before the lure, the grocery store and the seafood counter.</p>
+        <div class="actions rise">
+          <a class="btn" href="../v4/#experience">Read my experience</a>
+          <a class="btn btn--quiet" href="#top">Back to the surface</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- the whole journey; chapters that aren't built yet stay dim -->
+  <ol class="trail" aria-hidden="true">
+    <li class="is-now">Open ocean</li><li>Reef</li><li>The catch</li><li>Grocery store</li><li>Seafood counter</li>
+  </ol>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+/* ============================================================
+   v5: the fish journey, video game look.
+   Change colours and type here. The 3D scene's colours live in
+   kit.js (water), fish.js (the fish) and reef.js (corals).
+   ============================================================ */
+:root {
+  --deep: #032b45;
+  --water: #0b6e8c;
+  --foam: #f3fbfa;
+  --foam-soft: #d3ecee;
+  --gold: #ffc52e;      /* from the fish */
+  --ink: #04222f;
+  --edge: clamp(20px, 5vw, 72px);
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; background: var(--deep); }
+body { font: 400 1.0625rem/1.6 Archivo, system-ui, sans-serif; color: var(--foam); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+
+.ocean { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; opacity: 0; transition: opacity 1.2s; }
+.ocean.is-on { opacity: 1; }
+body { background: linear-gradient(#1d9db0, var(--water) 30%, var(--deep)) fixed; }
+.no-3d .ocean { display: none; }
+
+/* ---------- top bar ---------- */
+.bar { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: calc(16px + env(safe-area-inset-top)) var(--edge) 16px; }
+.bar__nav { display: flex; gap: clamp(14px, 2.4vw, 32px); margin-left: -8px; }
+.bar__nav a { padding: 10px 8px; text-decoration: none; font-weight: 550; font-size: .9375rem; text-shadow: 0 1px 10px rgb(3 43 69 / .6); }
+.bar__nav a:hover { color: var(--gold); }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; min-height: 50px; padding: 0 26px; border-radius: 12px; background: var(--gold); color: var(--ink); font-weight: 700; text-decoration: none; transition: transform .18s cubic-bezier(.2,.8,.2,1), background .18s; }
+.btn:hover { background: #ffd766; transform: translateY(-2px); }
+.btn:active { transform: translateY(1px) scale(.98); }
+.btn--small { min-height: 44px; padding: 0 20px; font-size: .9375rem; }
+.btn--quiet { background: rgb(3 43 69 / .5); color: var(--foam); box-shadow: inset 0 0 0 1.5px rgb(243 251 250 / .55); }
+.btn--quiet:hover { background: rgb(3 43 69 / .75); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+/* ---------- words ---------- */
+main { position: relative; z-index: 2; pointer-events: none; }
+main a, main p, main h1, main h2, main dl { pointer-events: auto; }
+section { position: relative; padding: 0 var(--edge); }
+.hero { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; }
+.sec { margin-top: 70vh; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding-block: 110px; }
+.col { position: relative; width: min(100%, 33rem); }
+/* soft shade over the scene on the words' side, so they stay readable over bright water */
+body::before { content: ""; position: fixed; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(2 30 52 / .72), rgb(2 30 52 / .5) 30%, transparent 58%), linear-gradient(0deg, rgb(2 30 52 / .7), transparent 150px), linear-gradient(rgb(2 30 52 / .4), transparent 130px); }
+h1, h2 { font-stretch: 125%; font-weight: 750; line-height: .98; letter-spacing: -.025em; text-wrap: balance; }
+h1 { font-size: clamp(3rem, 7.4vw, 5.75rem); }
+h2 { font-size: clamp(2.25rem, 4.8vw, 3.75rem); margin-bottom: 24px; }
+.role { margin-top: 22px; font-weight: 650; font-size: 1.1875rem; color: var(--gold); }
+.lead { font-size: 1.25rem; line-height: 1.5; }
+.role + .lead { margin-top: 4px; }
+.col p + p:not(.lead) { margin-top: 16px; color: var(--foam-soft); }
+.stats { display: flex; flex-wrap: wrap; gap: 20px 40px; margin-top: 32px; }
+.stats div { display: flex; flex-direction: column-reverse; }
+.stats dd { margin: 0; font-stretch: 125%; font-weight: 750; font-size: 2.25rem; line-height: 1.1; color: var(--gold); }
+.stats dt { color: var(--foam-soft); }
+
+/* ---------- journey trail ---------- */
+.trail { position: fixed; z-index: 3; left: var(--edge); right: var(--edge); bottom: calc(20px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 0; list-style: none; font-size: .875rem; font-weight: 550; pointer-events: none; }
+.trail li { padding-top: 10px; color: rgb(243 251 250 / .62); border-top: 3px solid rgb(243 251 250 / .28); text-shadow: 0 1px 8px rgb(3 43 69 / .8); transition: color .5s, border-color .5s; }
+.trail .is-now { color: var(--foam); border-color: var(--gold); }
+.trail .is-done { border-color: rgb(255 197 46 / .6); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise { opacity: 0; transform: translateY(22px); transition: opacity .8s, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .rise.is-in, .no-3d .rise { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+
+/* ---------- phones and tall screens: fish on top, words below ---------- */
+@media (max-aspect-ratio: 17/20) {
+  .hero { align-items: flex-end; padding-bottom: 104px; }
+  .sec { align-items: flex-end; padding-block: 46vh 104px; margin-top: 45vh; }
+  body::before { background: linear-gradient(0deg, rgb(2 30 52 / .85), rgb(2 30 52 / .66) 40%, transparent 66%), linear-gradient(rgb(2 30 52 / .4), transparent 130px); }
+  .trail li { font-size: 0; padding: 0; }
+  .trail .is-now { font-size: .8125rem; padding-top: 8px; white-space: nowrap; }
+  .actions { margin-top: 24px; }
+}
+@media (max-width: 480px) { .bar__nav { gap: 2px; } .bar__nav a { font-size: .875rem; padding: 12px 6px; } .btn--small { padding: 0 14px; font-size: .875rem; } }

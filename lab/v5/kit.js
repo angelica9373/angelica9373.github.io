@@ -1,0 +1,118 @@
+// ============================================================
+// Shared pieces: seeded noise, baked textures, and the GLSL that
+// makes everything look like it sits in the same water.
+// ============================================================
+import * as T from "./vendor/three.js";
+
+export const PERIOD = 128;      // the reef repeats every 128 units, so the fish can swim forever
+export const SURFACE = 0;       // height of the water surface
+export const SUN = new T.Vector3(-0.44, 0.82, 0.34).normalize();
+
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export function rng(seed) {
+  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const hash = (x, y, s) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// value noise that repeats every `px` cells in x and `py` in y
+export function vnoise(x, y, px, py, s = 1) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = (n, p) => ((n % p) + p) % p;
+  const x0 = w(xi, px), x1 = w(xi + 1, px), y0 = w(yi, py), y1 = w(yi + 1, py);
+  return lerp(lerp(hash(x0, y0, s), hash(x1, y0, s), u), lerp(hash(x0, y1, s), hash(x1, y1, s), u), v);
+}
+
+// Slopes of the noise above, ready to use as surface bumps.
+// R, G: slope of the soft noise. B, A: slope of the round cells.
+export function slopeTexture(noise) {
+  const n = noise.image.width, src = noise.image.data, out = new Uint8Array(n * n * 4), at = (i, j, c) => src[(((j + n) % n) * n + ((i + n) % n)) * 4 + c];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = (j * n + i) * 4, s = (c, g) => { out[k + c] = clamp(127.5 + (at(i + 1, j, c / 2 ? 2 : 0) - at(i - 1, j, c / 2 ? 2 : 0)) * g, 0, 255); out[k + c + 1] = clamp(127.5 + (at(i, j + 1, c / 2 ? 2 : 0) - at(i, j - 1, c / 2 ? 2 : 0)) * g, 0, 255); };
+    s(0, 7); s(2, 2);
+  }
+  return dataTexture(out, n);
+}
+
+function dataTexture(data, n) {
+  const t = new T.DataTexture(data, n, n, T.RGBAFormat, T.UnsignedByteType);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+// R, G: soft cloudy noise. B: round cells (coral polyps, spots). A: fine grain.
+export function noiseTexture(n = 256) {
+  const out = new Uint8Array(n * n * 4), cells = 24;
+  const fbm = (x, y, f, s) => { let a = 0.5, v = 0; for (let o = 0; o < 4; o++) { v += a * vnoise(x * f, y * f, f, f, s + o); f *= 2; a *= 0.5; } return v / 0.9375; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = i / n, y = j / n, cx = x * cells, cy = y * cells, k = (j * n + i) * 4;
+    let d = 9;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const gx = Math.floor(cx) + a, gy = Math.floor(cy) + b, wx = (gx + cells) % cells, wy = (gy + cells) % cells;
+      d = Math.min(d, Math.hypot(gx + 0.15 + 0.7 * hash(wx, wy, 41) - cx, gy + 0.15 + 0.7 * hash(wx, wy, 42) - cy));
+    }
+    out[k] = 255 * fbm(x, y, 4, 3); out[k + 1] = 255 * fbm(x, y, 6, 17);
+    out[k + 2] = 255 * clamp(d); out[k + 3] = 255 * vnoise(x * 64, y * 64, 64, 64, 77);
+  }
+  return dataTexture(out, n);
+}
+
+// Real caustics: bend a grid of light rays through a wavy surface and count where they land.
+export function causticTexture(n = 512) {
+  const r = rng(12), waves = [];
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2, f = 2 + r() * 7, kx = Math.round(Math.cos(a) * f), ky = Math.round(Math.sin(a) * f), k = Math.hypot(kx, ky);
+    if (k) waves.push([kx, ky, (r() * n) | 0, 1 / Math.pow(k, 0.75)]);
+  }
+  const sin = new Float32Array(n); for (let i = 0; i < n; i++) sin[i] = Math.sin((i / n) * Math.PI * 2);
+  const acc = new Float32Array(n * n), m = n - 1;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let gx = 0, gy = 0;
+    for (const [kx, ky, ph, a] of waves) { const s = sin[(kx * i + ky * j + ph) & m] * a; gx += s * kx; gy += s * ky; }
+    const x = i + gx * 3.1, y = j + gy * 3.1, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    acc[(yi & m) * n + (xi & m)] += (1 - fx) * (1 - fy); acc[(yi & m) * n + ((xi + 1) & m)] += fx * (1 - fy);
+    acc[((yi + 1) & m) * n + (xi & m)] += (1 - fx) * fy; acc[((yi + 1) & m) * n + ((xi + 1) & m)] += fx * fy;
+  }
+  const out = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let v = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += acc[((j + b) & m) * n + ((i + a) & m)] * (a && b ? 1 : a || b ? 2 : 4);
+    const k = (j * n + i) * 4; out[k] = out[k + 1] = out[k + 2] = clamp((v / 16) * 0.3) * 255; out[k + 3] = 255;
+  }
+  return dataTexture(out, n);
+}
+
+// Uniforms every material shares. ocean.js updates them once per frame.
+export const shared = {
+  uT: { value: 0 }, uOff: { value: 0 }, uSun: { value: SUN }, uCaus: { value: null }, uNoise: { value: null }, uSlope: { value: null },
+};
+
+export const WATER = /* glsl */`
+  uniform float uT, uOff; uniform vec3 uSun; uniform sampler2D uCaus, uNoise;
+  // colour of open water when you look in direction d
+  vec3 waterColor(vec3 d, float camY) {
+    float deep = clamp(-camY / 24., 0., 1.);
+    vec3 low = mix(vec3(.002, .034, .105), vec3(.002, .040, .100), deep);
+    vec3 mid = mix(vec3(.006, .165, .300), vec3(.006, .135, .235), deep);
+    vec3 top = mix(vec3(.050, .500, .600), vec3(.030, .330, .440), deep);
+    vec3 c = mix(mid, low, smoothstep(.10, -.42, d.y));
+    c = mix(c, top, smoothstep(.0, .55, d.y));
+    float s = max(dot(d, uSun), 0.);
+    return c + vec3(.35, .62, .55) * (pow(s, 5.) * .28 + pow(s, 28.) * .5);
+  }
+  // light pattern cast by the surface, moving with the waves
+  float caustics(vec3 p, float lod) {
+    vec2 q = p.xz + uSun.xz / uSun.y * (${SURFACE.toFixed(1)} - p.y); q.x -= uOff;
+    float a = textureLod(uCaus, q / 8. + vec2(.021, .013) * uT, lod).r;
+    float b = textureLod(uCaus, q.yx / 9.85 - vec2(.017, .024) * uT, lod).r;
+    return min(a, b) * 2.6 + a * b * 3.2;
+  }
+  // red light is lost first, then everything fades into the water colour
+  vec3 inWater(vec3 c, vec3 p) {
+    vec3 v = p - cameraPosition; float d = length(v);
+    c *= exp(-d * vec3(.036, .009, .007));
+    return mix(waterColor(v / d, cameraPosition.y), c, exp(-pow(d * .030, 1.5)));
+  }
+  float down(vec3 p) { return exp(p.y * .020); } // sunlight left at this depth
+`;
