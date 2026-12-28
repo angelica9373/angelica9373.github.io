@@ -45,6 +45,42 @@ const SHAPES = {
   mail: shape(["#######", "##   ##", "# # # #", "#  #  #", "#######"]),
 };
 
+// the shopping cart in Experience: the cart is drawn in gold characters and
+// the school fills the basket, with a few spilling over the top
+const CARTS = {
+  big: {
+    art: ["__                            ",
+          "  \\___________________________",
+          "   \\                         /",
+          "    \\                       / ",
+          "     \\_____________________/  ",
+          "      \\                       ",
+          "       \\____________________  ",
+          "         (o)            (o)   "],
+    inside: [2, 3], over: [0, -1],
+  },
+  small: {
+    art: ["_                     ",
+          " \\____________________",
+          "  \\                  /",
+          "   \\________________/ ",
+          "    \\                 ",
+          "     \\_______________ ",
+          "       (o)       (o)  "],
+    inside: [2], over: [0, -1],
+  },
+};
+for (const c of Object.values(CARTS)) {
+  const w = c.art[0].length, h = c.art.length, pts = [];
+  for (const j of c.inside) {
+    const row = c.art[j], l = row.search(/\S/), r = row.trimEnd().length - 1;
+    for (let x = l + 4; x < r - 0.5; x += 4) pts.push([x - w / 2, h / 2 - j]);
+  }
+  const l1 = c.art[1].search(/\S/), r1 = c.art[1].trimEnd().length - 1;
+  c.over.forEach((j, k) => { for (let x = l1 + 5 + k * 2; x < r1 - 1; x += 4) pts.push([x - w / 2, h / 2 - j]); });
+  c.pts = pts;
+}
+
 const v3 = (c) => new THREE.Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -269,6 +305,45 @@ const QUAD_FRAG = /* glsl */ `
       sc = max(sc * 0.3, l); 
       sIdx = contour > 0.5 ? ${OFF.water.toFixed(1)} + 5.0 : ${OFF.water.toFixed(1)} + clamp(floor(l * 6.0) + 1.0, 1.0, 3.0);
       sCol = mix(cTeal * 2.4, cEmber, clamp(warmLight * 1.6, 0.0, 1.0));
+    }
+
+    // the reef: kelp, sea grass and coral grow up as you reach the bottom
+    if (uFloor > 0.3) {
+      float grow = smoothstep(0.45, 1.0, uFloor);
+      float yc = cell.y + 0.5 - floorY * uGrid.y;        // cells above the floor
+      float kw = 9.0, kc = floor(cell.x / kw), kh = hash(vec2(kc, 3.1));
+      if (kh > 0.3 && yc > -0.5) {
+        float hgt = (5.0 + 13.0 * hash(vec2(kc, 1.3))) * grow;
+        float bx = (kc + 0.25 + 0.5 * hash(vec2(kc, 7.7))) * kw;
+        float ph = uTime * 0.9 + kc * 1.7;
+        float s0 = sin(ph + yc * 0.35) * 2.2 * pow(clamp(yc / max(hgt, 0.01), 0.0, 1.0), 2.0);
+        float s1 = sin(ph + (yc + 1.0) * 0.35) * 2.2 * pow(clamp((yc + 1.0) / max(hgt, 0.01), 0.0, 1.0), 2.0);
+        float dx = cell.x + 0.5 - (bx + s0);
+        vec3 kelp = mix(vec3(0.38, 0.95, 0.55), cAqua, kh);
+        if (yc < hgt && abs(dx) < 0.55) {
+          float sl = s1 - s0;
+          sc = 0.75 * grow; sCol = kelp;
+          sIdx = ${OFF.line.toFixed(1)} + (sl > 0.35 ? 3.0 : sl < -0.35 ? 1.0 : 2.0);
+        } else if (yc > 1.0 && yc < hgt - 1.0 && abs(dx) < 1.6 && hash(vec2(floor(yc * 0.5), kc)) > 0.5) {
+          sc = 0.6 * grow; sCol = kelp * 1.1;
+          sIdx = dx > 0.0 ? ${(OFF.fish + 6).toFixed(1)} : ${(OFF.fish + 5).toFixed(1)};
+        }
+      }
+      // coral heads in pinks, coral, violet and gold
+      float cwid = 13.0, cc = floor((cell.x + 5.0) / cwid), chh = hash(vec2(cc, 9.4));
+      if (chh > 0.2 && yc > -0.5) {
+        float ccx = (cc + 0.5) * cwid - 5.0 + (hash(vec2(cc, 2.2)) - 0.5) * 4.0;
+        float rr = (2.0 + 2.5 * hash(vec2(cc, 5.5))) * grow;
+        vec2 dv = vec2((cell.x + 0.5 - ccx) * 0.55, yc - rr * 0.35);
+        float dd = length(dv) / max(rr, 0.01) + 0.35 * (noise(vec2(atan(dv.y, dv.x) * 1.6 + cc, cc)) - 0.5);
+        if (dd < 1.0) {
+          vec3 pal = chh < 0.4 ? vec3(1.0, 0.45, 0.72) : chh < 0.55 ? cCoral : chh < 0.72 ? cViolet : chh < 0.88 ? cGold : cAqua;
+          float gh = hash(cell + 4.0);
+          float tw = 0.75 + 0.25 * sin(uTime * 2.0 + gh * 6.28);
+          sc = (dd > 0.72 ? 0.95 : 0.7) * tw * grow; sCol = pal;
+          sIdx = dd > 0.72 ? ${(OFF.fish + 2).toFixed(1)} : gh > 0.5 ? ${(OFF.fill + 8).toFixed(1)} : gh > 0.2 ? ${(OFF.fill + 7).toFixed(1)} : ${(OFF.fill + 3).toFixed(1)};
+        }
+      }
     }
 
     // calm areas: the scene goes quiet under text
@@ -900,6 +975,7 @@ export class Deep {
       { k: "jelly", x: cols * 0.6, y: rows * 0.15, ph: r() * 6, from: 0.1, to: 0.4, small: true },
       { k: "eel", x: -20, y: rows * 0.7, ph: r() * 6, from: 0.1, to: 0.6, dir: 1 },
       { k: "angler", x: cols * 0.3, y: rows * 0.3, ph: r() * 6, from: 0.45, to: 1.01 },
+      { k: "crab", x: cols * 0.55, y: 0, ph: r() * 6, from: 0.93, to: 1.01, dir: 1 },
     ];
   }
 
@@ -921,6 +997,16 @@ export class Deep {
         c.x += c.dir * 5 * dt;
         if (c.x > cols + 30) { c.dir = -1; c.y = rows * (0.25 + 0.5 * Math.random()); }
         if (c.x < -30) { c.dir = 1; c.y = rows * (0.25 + 0.5 * Math.random()); }
+      } else if (c.k === "crab") {
+        // scuttles along the floor, and hurries off if you get close
+        let v = c.dir * 2.2;
+        if (p) { const dx = c.x - p.x / cw, dy = c.y - (rows - p.y / ch); if (Math.hypot(dx, dy * 1.6) < 14) v = Math.sign(dx || 1) * 14; }
+        if (c.x > cols - 10) c.dir = -1; if (c.x < 10) c.dir = 1;
+        if (Math.random() < dt * 0.15) c.dir *= -1;
+        c.x = Math.max(8, Math.min(cols - 8, c.x + v * dt));
+        const P = (c.x / cols) * (this.W / this.H), fl = this.floor || 0;
+        c.y = rows * (0.04 + fl * 0.24 + 0.03 * Math.sin(P * 2.6) + 0.015 * Math.sin(P * 8 + 1)) + 0.5;
+        c.step = (c.step || 0) + Math.abs(v) * dt;
       } else {
         c.x += Math.sin(t * 0.1 + c.ph) * 1.2 * dt; c.y += Math.cos(t * 0.13 + c.ph) * 0.6 * dt;
         c.x = Math.max(6, Math.min(cols - 6, c.x)); c.y = Math.max(4, Math.min(rows - 4, c.y));
@@ -930,7 +1016,7 @@ export class Deep {
 
   _critDraw(put) {
     const t = this.time, F = OFF.fish;
-    const G = { "(": F + 5, ")": F + 6, "_": F + 7, "'": F + 8, "^": F + 9, ".": OFF.water + 1, "-": OFF.fill + 5, "~": OFF.water + 5, ":": OFF.fill + 3, ";": OFF.fill + 4, "|": OFF.line + 2, "o": F + 2, "°": F + 3, "<": F, ">": F + 1 };
+    const G = { "(": F + 5, ")": F + 6, "_": F + 7, "'": F + 8, "^": F + 9, ".": OFF.water + 1, "-": OFF.fill + 5, "~": OFF.water + 5, ":": OFF.fill + 3, ";": OFF.fill + 4, "|": OFF.line + 2, "\\": OFF.line + 1, "/": OFF.line + 3, ",": OFF.fill + 2, "o": F + 2, "°": F + 3, "<": F, ">": F + 1 };
     const sprite = (rows, x0, y0, b, kind) => rows.forEach((row, j) => [...row].forEach((chr, i) => { if (chr !== " " && G[chr] !== undefined) put(x0 + i - row.length / 2, y0 - j, G[chr], b, kind); }));
     for (const c of this.crits || []) {
       if (!c.a || c.a < 0.02) continue;
@@ -948,6 +1034,11 @@ export class Deep {
           const x = c.x - c.dir * i * 1.0, y = c.y + Math.sin(t * 2.5 - i * 0.55) * 1.4;
           put(x, y, i === 0 ? G[c.dir > 0 ? ">" : "<"] : G[i % 3 === 0 ? "~" : "-"], Math.round(b * (1 - i / (n + 4))), 230);
         }
+      } else if (c.k === "crab") {
+        const legs = Math.floor(c.step || 0) % 2 ? ["(\\/)", "(\\/)"] : ["(\\/)", "(\\/)"];
+        const claw = Math.sin(t * 3 + c.ph) > 0.6;
+        sprite([(claw ? " \\/ " : "(\\/)") + "(°,,°)" + (claw ? " \\/ " : "(\\/)")], c.x, c.y, b, 210);
+        void legs;
       } else {
         // only the lure glows; the body is a faint outline behind it
         const lx = c.x + 3, ly = c.y + 3 + Math.sin(t * 1.2 + c.ph) * 0.4;
@@ -985,10 +1076,13 @@ export class Deep {
       sc.y = rows * (0.5 + 0.3 * Math.sin(sc.t * 2.1 + 1 + sc.k));
     }
     // the main school swims into a shape that fits the section on screen
-    const pts = SHAPES[this.shape] || null;
     const phone = cols < 90;
+    const cart = this.shape === "cart" ? CARTS[phone ? "small" : "big"] : null;
+    const pts = cart ? cart.pts : SHAPES[this.shape] || null;
     const cx = this.spot ? this.spot.x / cw : cols * (phone ? 0.5 : 0.74), cy = this.spot ? rows - this.spot.y / ch : rows * (phone ? 0.42 : 0.52);
-    const sx = phone ? 2.7 : 3.6, sy = phone ? 2.1 : 2.7;
+    const sx = cart ? 1 : phone ? 2.7 : 3.6, sy = cart ? 1 : phone ? 2.1 : 2.7;
+    this.cartA = damp(this.cartA || 0, cart ? 1 : 0, cart ? 1.6 : 3, dt);
+    if (cart) this.cart = { c: cart, x: cx, y: cy };
     let k0 = 0;
     for (const f of this.fish) {
       const sc = this.schools[f.s];
@@ -1034,6 +1128,12 @@ export class Deep {
       if (a[i + 2] && a[i] >= b) return;
       a[i] = b; a[i + 1] = glyph; a[i + 2] = kind; a[i + 3] = 255;
     };
+    if (this.cart && this.cartA > 0.02) {
+      const { c, x, y } = this.cart, F = OFF.fish;
+      const G = { "_": F + 7, "\\": OFF.line + 1, "/": OFF.line + 3, "(": F + 5, ")": F + 6, "o": F + 2 };
+      const b = Math.round(230 * this.cartA), w = c.art[0].length, h = c.art.length;
+      c.art.forEach((row, j) => [...row].forEach((chr, i) => { if (G[chr] !== undefined) put(x + i - w / 2, y + h / 2 - j, G[chr], b, 190); }));
+    }
     const L = OFF.fish, R = OFF.fish + 1;
     for (const f of this.fish) {
       const right = (f.dir || (f.vx >= 0 ? 1 : -1)) > 0, b = Math.round(255 * Math.min(1, (f.shaped ? 1.0 : 0.5) + 0.5 * f.fright));
