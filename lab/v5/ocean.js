@@ -17,7 +17,7 @@ import { buildMarket, GAP, PERCH } from "./market.js";
 // fish rests on wide and tall screens (-1 to 1). T: changes for tall screens.
 const MKT = { y: -20.7, dist: 16.4, lift: 0.10 };      // the market on tall screens: the stalls sit above the words
 const SHOTS = [
-  { y: 0.5, dist: 9.4, around: 0.12, lift: 0.13, at: [0.42, -0.16], tall: [0.0, 0.18], blur: 0.45, T: { dist: 12, around: -0.10 } },          // 0 surface
+  { y: 0.5, dist: 9.4, around: 0.12, lift: 0.13, at: [0.42, -0.16], tall: [0.0, 0.18], blur: 0, T: { dist: 12, around: -0.10 } },          // 0 surface
   { y: -8.0, dist: 8.8, around: -0.36, lift: -0.06, at: [0.38, 0.04], tall: [-0.05, 0.46], blur: 0.6 },                       // 1 open ocean, About
   { y: -17.0, dist: 8.8, around: 0.24, lift: 0.15, at: [0.38, 0.12], tall: [-0.10, 0.52], blur: 0.35 },                       // 2 reef, experience
   { y: -16.4, dist: 9.4, around: -0.40, lift: 0.20, at: [0.40, 0.10], tall: [-0.02, 0.52], blur: 0.35 },                      // 3 reef, earlier roles

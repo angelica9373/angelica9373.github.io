@@ -53,7 +53,7 @@ export function rippleTexture(n = 512) {
     let x = 0, y = 0; for (let q = 0; q < waves.length; q++) { const w = waves[q], v = steep[(w[0] * i + w[1] * j + w[2]) & m]; x += v * w[3]; y += v * w[4]; }
     x = clamp(x * g, -1, 1); y = clamp(y * g, -1, 1); const k = (j * n + i) * 4; out[k] = 127.5 + x * 127.5; out[k + 1] = 127.5 + y * 127.5; out[k + 2] = 255 * x * x; out[k + 3] = 255 * y * y;
   }
-  const t = dataTexture(out, n); t.anisotropy = 12; return t;
+  const t = dataTexture(out, n); t.anisotropy = 6; return t;
 }
 export const RIPPLE = 0.9;      // the steepest slope the tile can hold
 
@@ -129,7 +129,8 @@ export const BAKED_FRAG = /* glsl */`
 export const RIPPLES = /* glsl */`
   uniform sampler2D uRipple;
   void ripples(vec2 q, float size, float turn, vec2 drift, float amp, inout vec2 s, inout vec2 v) {
-    float c = cos(turn), k = sin(turn); mat2 m = mat2(c, k, -k, c); vec4 t = texture2D(uRipple, m * q / size + drift * uT / size); vec2 g = (t.rg * 2. - 1.) * ${RIPPLE.toFixed(2)};
+    float c = cos(turn), k = sin(turn); mat2 m = mat2(c, k, -k, c); vec4 t = texture2D(uRipple, m * q / size + drift * uT / size, .9);      // a little soft on purpose: ripples finer than a pixel would flicker
+    vec2 g = (t.rg * 2. - 1.) * ${RIPPLE.toFixed(2)};
     s += (g * m) * amp; v += max(t.ba * ${(RIPPLE * RIPPLE).toFixed(3)} - g * g, 0.) * amp * amp; }`;
 export const WATER = /* glsl */`
   uniform float uT, uOff, uAir; uniform vec4 uMk; uniform vec3 uSun; uniform sampler2D uCaus, uNoise;
@@ -154,6 +155,11 @@ export const WATER = /* glsl */`
     c = mix(c, mix(vec3(.34, .50, .68), vec3(1.55, 1.62, 1.62), clamp(.62 + (n - up) * 5.5, 0., 1.)) * (.80 + .5 * pow(s, 8.)), cl * mix(.55, .95, smoothstep(.02, .12, y)));
     return c + vec3(.78, .86, .82) * (pow(s, 16.) * .10 + pow(s, 140.) * .50) + vec3(8., 7.6, 6.6) * smoothstep(.99945, .99962, s);
   }
+  // the same sky as rough water mirrors it: no sun disc and no crisp cloud edges, which would only flicker on the ripples
+  vec3 skySoft(vec3 d) {
+    float y = max(d.y, 0.), s = max(dot(d, uSun), 0.); vec3 c = mix(vec3(.24, .50, .66), vec3(.045, .24, .56), smoothstep(0., .22, y)); c = mix(c, vec3(.012, .085, .34), smoothstep(.16, .75, y));
+    float n = textureLod(uNoise, vec2(atan(d.x, -d.z) * .62 + uT * .0008, y * 1.15), 3.).r; c = mix(c, vec3(.62, .74, .80), smoothstep(.40, .68, n) * smoothstep(.0, .10, y) * smoothstep(.75, .25, y) * .60);
+    return c + vec3(.78, .86, .82) * (pow(s, 16.) * .16 + pow(s, 60.) * .22); }
   vec3 surround(vec3 d) { return uAir < .5 ? waterColor(d, cameraPosition.y) : skyColor(d); }
   // light pattern cast by the surface, moving with the waves
   float caustics(vec3 p, float lod) {

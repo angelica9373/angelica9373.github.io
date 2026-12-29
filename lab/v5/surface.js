@@ -34,20 +34,20 @@ export function buildSurface(light) {
         vec3 v = vP - cameraPosition; float d = length(v), far = smoothstep(4., 70., d); v /= d;
         vec3 w = swell(vP.xz, uT); vec2 s = w.yz * (1. - far * .8);
         // three sizes of wind ripples drifting across each other
-        vec2 q = vP.xz, rough = vec2(.0010); ripples(q, 13., .16, vec2(.35, 1.0), .62, s, rough); ripples(q, 4.7, -.22, vec2(-.30, .62), .62, s, rough); ripples(q, 1.9, .42, vec2(.12, .34), .42 * smoothstep(60., 8., d), s, rough);
+        vec2 q = vP.xz, rough = vec2(.0028); ripples(q, 13., .16, vec2(.20, .58), .62, s, rough); ripples(q, 4.7, -.22, vec2(-.16, .34), .60, s, rough); ripples(q, 1.9, .42, vec2(.06, .17), .40 * smoothstep(34., 6., d), s, rough);
         // the wake: a V behind the fish (uFish: x, z, how much of it is in the water, heading), and rings from splashes and your cursor
         vec2 o = vP.xz - uFish.xy; float ca = cos(uFish.w), sa = sin(uFish.w); o = vec2(o.x * ca + o.y * sa, o.y * ca - o.x * sa); float back = max(o.x + 1.7, 0.), arm = abs(o.y) - .16 - back * .24, ring = 0.;
-        float wake = exp(-arm * arm * 9. / (.3 + back * .25)) * step(.001, back) * exp(-back * .20) * uFish.z, hug = exp(-pow(max(length(o * vec2(.42, 1.7)) - .62, 0.), 2.) * 22.) * uFish.z, trail = exp(-o.y * o.y * 5. / (.4 + back * .3)) * step(1.2, back) * exp(-back * .28) * uFish.z;
-        s += vec2(-.25, sign(o.y)) * sin(arm * 9.) * wake * .55;
+        float wake = exp(-arm * arm * 9. / (.3 + back * .25)) * smoothstep(.0, .6, back) * exp(-back * .20) * uFish.z, hug = exp(-pow(max(length(o * vec2(.42, 1.7)) - .62, 0.), 2.) * 22.) * uFish.z, trail = exp(-o.y * o.y * 5. / (.4 + back * .3)) * smoothstep(.9, 2.2, back) * exp(-back * .28) * uFish.z;
+        s += vec2(-.25, o.y / (abs(o.y) + .25)) * sin(arm * 7. - uT * 3.) * wake * .34;      // rolls outward with the rest of the water
         for (int i = 0; i < 8; i++) { vec2 k = vP.xz - uRip[i].xy; float a = uT - uRip[i].z, l = length(k), e = l - a * 1.5; if (a > 0. && a < 3.) { float m = exp(-e * e * 9.) * (1. - a / 3.); s += k / max(l, .05) * sin(e * 11.) * m * .95; ring += m; } }
         vec3 n = normalize(vec3(-s.x, 1., -s.y)); float soft = sqrt(rough.y), fr = .02 + .98 * pow(1. - clamp(dot(n, -v), 0., 1.), 5.) / (1. + soft * 7.);
         vec3 rf = reflect(v, n); rf.y = abs(rf.y) + soft * .35; rf = normalize(rf);
         // dark water, and light glowing through the crests that stand against the sun
         vec3 body = mix(vec3(.004, .075, .125), vec3(.012, .22, .26), clamp(w.x * 2.4 + .5, 0., 1.)) + vec3(.05, .46, .42) * pow(max(dot(v, normalize(uSun + n * .35)), 0.), 5.) * clamp(w.x * 2. + .35 - s.y * .8, 0., 1.) * .45;
-        vec3 c = mix(body, isles(rf, min(skyColor(rf), vec3(2.6))), min(fr, .92));
+        vec3 c = mix(body, skySoft(rf), min(fr, .92));
         // the sun on every ripple that tilts the right way: close up you see each one, far away they melt into a road of gold
         vec3 h = normalize(uSun - v); vec2 e = -h.xz / h.y - s; float g = exp(-.5 * (e.x * e.x / rough.x + e.y * e.y / rough.y)) / (6.283 * sqrt(rough.x * rough.y));
-        c += vec3(1.45, 1.50, 1.36) * min(g * (.02 + .98 * pow(1. - max(dot(h, uSun), 0.), 5.)) / max(-v.y, .07) * .036, 4.);
+        c += vec3(1.45, 1.50, 1.36) * min(g * (.02 + .98 * pow(1. - max(dot(h, uSun), 0.), 5.)) / max(-v.y, .07) * .036, mix(3.2, 1.5, smoothstep(12., 70., d)));
         float foam = (wake * .75 + hug * .9 + trail * .8) * smoothstep(.34, .62, texture2D(uNoise, vec2(o.x * .28 - uT * .55, o.y * .5)).r + .16 * hug) + ring * .07; c = mix(c, vec3(.95, 1., 1.), clamp(foam, 0., .75) * (.3 + .5 * texture2D(uNoise, q * .35 - uT * .03).r));
         gl_FragColor = vec4(mix(c, skyColor(normalize(vec3(v.x, .008, v.z))) * vec3(.84, .92, .96), (1. - exp(-pow(d / 300., 2.))) * .9), 1.);
       }`,

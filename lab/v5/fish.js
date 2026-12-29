@@ -50,7 +50,7 @@ function buildFish(o) {
     return [X(s), m + h * c, w, s, c];
   }, true);
   const ray = curve(o.dorsal.h), [d0, d1] = o.dorsal.span;
-  b.grid(o.fine ? 120 : 8, o.fine ? 6 : 1, DORSAL, (u, v) => { const s = lerp(d0, d1, u), h = ray(u); return [X(s) + v * h * 0.62, top(s) - 0.03 + v * h, 0, u, v]; });
+  b.grid(o.fine ? 120 : 8, o.fine ? 6 : 1, DORSAL, (u, v) => { const s = lerp(d0, d1, u), h = ray(u); return [X(s) + v * h * 0.62, top(s) - 0.05 + v * h, 0, u, v]; });
   const an = curve(o.anal.h), [a0, a1] = o.anal.span;
   b.grid(o.fine ? 50 : 4, o.fine ? 4 : 1, ANAL, (u, v) => { const s = lerp(a0, a1, u), h = an(u); return [X(s) + v * h * 0.7, bot(s) + 0.025 - v * h, 0, u, v]; });
   // forked tail: u runs from the top lobe to the bottom lobe
@@ -182,6 +182,8 @@ const HERO = /* glsl */`
       // pearly sheen that shifts with the angle
       float fr = 1. - max(dot(n, v), 0.);
       col += (0.5 + 0.5 * cos(6.283 * (fr * 1.1 + s * .7 + vec3(.0, .33, .60)))) * vec3(.06, .15, .18) * pow(fr, 1.8) * (.6 + caustics(vP, 2.));
+      // the fold where the back fin grows out is shaded, or a dotted bright line would crawl along it
+      float fold = smoothstep(.62, .93, y) * smoothstep(.07, .13, s) * smoothstep(.97, .90, s); col = mix(col, min(col * .6, alb * .9 + .01), fold);
     } else if (vPart > 3.5 && vPart < 4.5) {
       float r = vUv.x;
       alb = mix(vec3(.004), mix(vec3(.62, .46, .14), vec3(.16, .15, .05), smoothstep(.6, .9, r)), smoothstep(.54, .59, r));
