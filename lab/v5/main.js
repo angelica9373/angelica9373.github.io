@@ -115,7 +115,7 @@ addEventListener("keydown", (e) => {
 });
 
 // ---------- crab stories: one card open at a time ----------
-const stories = $$(".story"), asks = $$(".asks button"), FAQ = pages.findIndex((p) => p.id === "questions"); let open = -1, reveal = 0;
+const stories = $$(".story"), asks = $$(".asks button"), FAQ = pages.findIndex((p) => p.id === "questions"), TOOLS = pages.findIndex((p) => p.id === "tools"); let open = -1, reveal = 0;
 function openStory(i, focus = false) {
   const was = open; open = i === open ? -1 : i; ocean?.pick(open); clearTimeout(reveal); if (was >= 0) stories[was].classList.remove("is-open");
   asks.forEach((b, j) => b.setAttribute("aria-expanded", j === open));
@@ -134,6 +134,11 @@ function placeStory(spots, first = false) {
   s.style.setProperty("--x", `${x.toFixed(1)}px`); s.style.setProperty("--y", `${y.toFixed(1)}px`);
 }
 
+// ---------- skills: tap one and the octopus acts it out ----------
+const skills = $$(".tools button"), HUES = { Microsoft: [0.1, 0.75, 0.95], Independent: [0.95, 0.72, 0.12] }; let shown = -1;
+const lightUp = (i) => { if (i === shown) return; shown = i; skills.forEach((b) => b.setAttribute("aria-pressed", +b.dataset.skill === i)); };
+skills.forEach((b) => { b.setAttribute("aria-pressed", "false"); b.addEventListener("click", () => { const i = +b.dataset.skill; $("#used").textContent = `${b.textContent}: used in ${b.dataset.used}.`; ocean?.skill(i, { name: b.textContent, used: b.dataset.used, hue: HUES[b.closest("div").querySelector("dt").textContent] }); lightUp(i); }); });
+
 // ---------- the scene ----------
 (async () => {
   const canvas = $("#ocean");
@@ -143,15 +148,16 @@ function placeStory(spots, first = false) {
   } catch (err) { console.warn("3D scene unavailable, showing the still version.", err); ocean = null; document.body.classList.add("no-3d"); return; }
 
   const at = (e, f) => f((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-  addEventListener("pointermove", (e) => { at(e, ocean.point); document.body.style.cursor = ocean.crabAt() >= 0 || ocean.octoAt() ? "pointer" : ""; }, { passive: true });
+  addEventListener("pointermove", (e) => { at(e, ocean.point); document.body.style.cursor = ocean.crabAt() >= 0 || ocean.octoAt() || ocean.chestAt() ? "pointer" : ""; }, { passive: true });
   addEventListener("touchmove", (e) => at(e.touches[0], ocean.point), { passive: true });
-  addEventListener("click", (e) => { if (e.target.closest("a, button, .story") || getSelection().toString()) return; at(e, ocean.burst); setTimeout(() => { const i = ocean.crabAt(); if (i >= 0) openStory(i); if (ocean.octoAt()) ocean.pokeOcto(); }, 60); });
+  addEventListener("click", (e) => { if (e.target.closest("a, button, .story") || getSelection().toString()) return; at(e, ocean.burst); setTimeout(() => { const i = ocean.crabAt(); if (i >= 0) openStory(i); if (ocean.octoAt()) ocean.pokeOcto(); if (ocean.chestAt()) ocean.pokeChest(); }, 60); });
 
   ocean.jump(target); let last = performance.now(), n = 0;
   const tick = (now) => {
     requestAnimationFrame(tick);
     ocean.frame((now - last) / 1000, target); last = now;
     if (open >= 0) placeStory(ocean.crabs());
+    if (Math.abs(target - TOOLS) < 0.5) lightUp(ocean.skillNow());
     if (++n === 2) { canvas.classList.add("is-on"); }
   };
   requestAnimationFrame(tick);
