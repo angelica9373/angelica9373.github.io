@@ -1,7 +1,10 @@
 // ============================================================
 // The AI sidekick on the Tools page: an octopus in a dive mask,
-// with pixel eyes, holding up cards about the AI skills.
-// Change the words on the cards in LINES. Tap it for a surprise.
+// with pixel eyes. It acts out the AI skills one after another:
+// a scroll that checks itself off, baby octopuses sent out to work,
+// and sea finds sorted into fish and not fish. Tap any skill on the
+// page and it shows that one, with the project it was used in.
+// Change its words in SHOWS. Tap the octopus itself for a surprise.
 // Its feet are at y = 0; about 2.5 tall and 4 wide with the cards.
 // ============================================================
 import * as T from "./vendor/three.js";
@@ -11,10 +14,10 @@ import { sculpt, geometry, ball, limb, blend } from "./sculpt.js";
 const Obj = Object.getPrototypeOf(T.Mesh), { sin, cos, PI, max, min, abs, hypot } = Math;
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => min(b, max(a, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
-// the words on the little cards: [skill, while working, when done]
-export const LINES = [
-  ["Claude Skills", "Learning a new trick", "Trick learned"], ["Copilot Studio", "One agent per arm", "Still has arms free"], ["Classification", "Fish or not a fish?", "It's a boot"],
-];
+// what its card says for each AI skill, in the order of the page: [skill, while working, when done]
+const SHOWS = [["Claude Skills", "Following the recipe", "Recipe works"], ["Copilot Studio", "Babies, go find news", "News delivered"], ["Classification", "Fish or not a fish?", "All sorted"]];
+const RECIPE = ["Pull the numbers", "Check the totals", "Build two pages"];       // the scroll
+const FINDS = [["Fish", true], ["Not a fish", false], ["Not a fish", false]];     // a fish, a boot, a shell
 
 /* ---------- material: glossy skin, metal, shell and pixel screen ---------- */
 const GLSL = `${WATER}
@@ -29,10 +32,10 @@ const FACE = `uniform sampler2D uFace; const vec2 GRID = vec2(28., 14.);
   vec3 leds(vec2 u) { vec2 c = u * GRID, id = floor(c), f = abs(fract(c) - .5); vec3 on = texture2D(uFace, (id + .5) / GRID).rgb, g = vec3(0.); for (int i = 0; i < 8; i++) { float a = float(i) * .785; g += texture2D(uFace, u + vec2(cos(a), sin(a)) * 1.1 / GRID).rgb + texture2D(uFace, u + vec2(cos(a), sin(a)) * 2.2 / GRID).rgb * .5; }
     float in2 = step(0., u.x) * step(u.x, 1.) * step(0., u.y) * step(u.y, 1.), dotm = smoothstep(.47, .38, max(f.x, f.y)); return (on * on * dotm * 2.1 + g * g / 144. * .8 + vec3(.012, .03, .035) * dotm) * in2; }`;
 // kind stored per point: 0 skin, 1 metal, 2 screen, 3 pearly shell, 4 rubber or plastic
-function material(u, frag = "", opt = {}, vert = "") {
+export function material(u, frag = "", opt = {}, vert = "") {
   return new T.ShaderMaterial({ side: T.DoubleSide, ...opt, uniforms: u,
-    vertexShader: `attribute vec3 aC; attribute vec2 aK; varying vec3 vP, vN, vO, vC; varying vec2 vK, vU; void main() { vO = position; vC = aC; vK = aK; vU = uv; vec3 q = position, nn = normal; ${vert} vec4 p = modelMatrix * vec4(q, 1.); vP = p.xyz; vN = mat3(modelMatrix) * nn; gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `precision highp float; ${GLSL} ${FACE} varying vec3 vP, vN, vO, vC; varying vec2 vK, vU; void main() {
+    vertexShader: `uniform float uT; attribute vec3 aC; attribute vec2 aK; varying vec3 vP, vN, vO, vC; varying vec2 vK, vU; void main() { vO = position; vC = aC; vK = aK; vU = uv; vec3 q = position, nn = normal; ${vert} vec4 p = modelMatrix * vec4(q, 1.); vP = p.xyz; vN = mat3(modelMatrix) * nn; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `precision highp float; ${GLSL} ${FACE} uniform vec3 uKid, uHue; varying vec3 vP, vN, vO, vC; varying vec2 vK, vU; void main() {
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = -n; vec3 base = pow(vC, vec3(2.0)), alb = base, glow = vec3(0.); float rough = .38, spec = .05, sss = .35, ao = 1., alpha = 1.;
       if (vK.x > .5 && vK.x < 1.5) { rough = .16; spec = .75; sss = 0.; } else if (vK.x > 2.5 && vK.x < 3.5) { rough = .22; spec = .10; sss = .15; } else if (vK.x > 3.5) { rough = .34; spec = .05; sss = 0.; }
       ao = vK.y;
@@ -43,13 +46,13 @@ function material(u, frag = "", opt = {}, vert = "") {
       col += room(reflect(-v, n), rough) * (mix(vec3(1.), alb, step(.5, spec)) * spec + (1. - rough) * .6 * fr) * mix(ao, 1., .3);
       col *= .80 + caustics(vP, 1.) * .30; col = mix(col * .82, inWater(col, vP), .4); gl_FragColor = vec4(col * .74 + glow * .62, alpha); }` });
 }
-const tagged = (m, paint) => { const c = [], k = [], uv = []; for (let i = 0; i < m.pos.length; i += 3) { const p = paint(m.pos[i], m.pos[i + 1], m.pos[i + 2], m.nor[i], m.nor[i + 1], m.nor[i + 2]); c.push(...p[0]); k.push(p[1], p[2] ?? 1); uv.push(0, 0); } m.c = c; m.k = k; m.uv = uv; return m; };
-function join(list) { const o = { pos: [], nor: [], idx: [], c: [], k: [], uv: [] }; for (const m of list) { const b = o.pos.length / 3; for (const q of ["pos", "nor", "c", "k", "uv"]) for (const v of m[q]) o[q].push(v); for (const i of m.idx) o.idx.push(i + b); } return geometry(o, { aC: [o.c, 3], aK: [o.k, 2], uv: [o.uv, 2] }); }
-const mesh = (g, m) => { const o = new T.Mesh(g, m); o.frustumCulled = false; return o; };
+export const tagged = (m, paint) => { const c = [], k = [], uv = []; for (let i = 0; i < m.pos.length; i += 3) { const p = paint(m.pos[i], m.pos[i + 1], m.pos[i + 2], m.nor[i], m.nor[i + 1], m.nor[i + 2]); c.push(...p[0]); k.push(p[1], p[2] ?? 1); uv.push(0, 0); } m.c = c; m.k = k; m.uv = uv; return m; };
+export function join(list) { const o = { pos: [], nor: [], idx: [], c: [], k: [], uv: [] }; for (const m of list) { const b = o.pos.length / 3; for (const q of ["pos", "nor", "c", "k", "uv"]) for (const v of m[q]) o[q].push(v); for (const i of m.idx) o.idx.push(i + b); } return geometry(o, { aC: [o.c, 3], aK: [o.k, 2], uv: [o.uv, 2] }); }
+export const mesh = (g, m) => { const o = new T.Mesh(g, m); o.frustumCulled = false; return o; };
 const paintAll = (c, k, ao = 1) => () => [c, k, ao];
 const move = (m, x, y, z, s = 1) => { for (let i = 0; i < m.pos.length; i += 3) { m.pos[i] = m.pos[i] * s + x; m.pos[i + 1] = m.pos[i + 1] * s + y; m.pos[i + 2] = m.pos[i + 2] * s + z; } return m; };
 /* ---------- a bendy tube whose path is set every frame ---------- */
-class Tube {
+export class Tube {
   constructor(n, m, mat, color, kind = 0) {
     this.n = n; this.m = m; const c = (n + 1) * (m + 1), g = (this.g = new T.BufferGeometry()); this.p = new Float32Array(c * 3); this.o = new Float32Array(c * 3);
     const uv = [], col = [], k = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { uv.push(i / n, j / m); col.push(...(typeof color === "function" ? color(i / n, j / m) : color)); k.push(kind, 1); }
@@ -83,25 +86,31 @@ class Face {
   }
 }
 
-/* ---------- the little cards ---------- */
-const CW = 1.36, CH = 0.74;
+/* ---------- cards and the scroll ---------- */
+const CW = 1.36, CH = 0.74, PX = 500;
+const fit = (g, s, w, px, max) => { const f = (k) => `${w} ${px * k}px Archivo, system-ui, sans-serif`; g.font = f(1); g.font = f(Math.min(1, max / g.measureText(s).width)); };
+const tick = (g, x, y, r) => { g.fillStyle = "#12805a"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = r * 0.3; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(x - r * 0.47, y + r * 0.03); g.lineTo(x - r * 0.12, y + r * 0.38); g.lineTo(x + r * 0.5, y - r * 0.38); g.stroke(); };
 class Card {
-  constructor(u, ink) {
-    this.c = document.createElement("canvas"); this.c.width = 680; this.c.height = 370; this.t = new T.CanvasTexture(this.c); this.t.generateMipmaps = true; this.t.minFilter = T.LinearMipmapLinearFilter; this.t.anisotropy = 8; this.ink = ink; this.key = "";
-    const g = new T.PlaneGeometry(CW, CH, 12, 6), n = g.attributes.position.count; for (let i = 0; i < n; i++) { const x = g.attributes.position.getX(i); g.attributes.position.setZ(i, 0.05 * cos(x * 1.9)); }
-    this.mesh = mesh(g, new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { ...shared, uArt: { value: this.t } }, vertexShader: `varying vec2 vU; varying vec3 vN, vP; void main() { vU = uv; vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
-      fragmentShader: `precision highp float; ${WATER} uniform sampler2D uArt; varying vec2 vU; varying vec3 vN, vP; void main() { vec2 q = abs(vU - .5) * vec2(${CW}, ${CH}) - vec2(${CW / 2 - 0.13}, ${CH / 2 - 0.13}); float d = length(max(q, 0.)) - .13, a = smoothstep(.004, -.004, d); if (a < .02) discard; vec3 c = texture2D(uArt, gl_FrontFacing ? vU : vec2(1. - vU.x, vU.y), -.6).rgb; c *= .90 + .10 * dot(normalize(vN), normalize(vec3(-.3, .6, .7))); c = c * c * .92; gl_FragColor = vec4(mix(c, inWater(c, vP), .3), a); }` }));
+  constructor(w, h, round = 0.13) {
+    this.c = document.createElement("canvas"); this.c.width = w * PX; this.c.height = h * PX; this.t = new T.CanvasTexture(this.c); this.t.generateMipmaps = true; this.t.minFilter = T.LinearMipmapLinearFilter; this.t.anisotropy = 8; this.key = ""; this.roll = { value: 1 };
+    const g = new T.PlaneGeometry(w, h, 12, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * cos(p.getX(i) * 1.9));
+    this.mesh = mesh(g, new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { ...shared, uArt: { value: this.t }, uRoll: this.roll }, vertexShader: `varying vec2 vU; varying vec3 vN, vP; void main() { vU = uv; vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+      fragmentShader: `precision highp float; ${WATER} uniform sampler2D uArt; uniform float uRoll; varying vec2 vU; varying vec3 vN, vP; void main() { if (1. - vU.y > uRoll) discard; vec2 q = abs(vU - .5) * vec2(${w.toFixed(3)}, ${h.toFixed(3)}) - vec2(${(w / 2 - round).toFixed(3)}, ${(h / 2 - round).toFixed(3)}); float d = length(max(q, 0.)) - ${round.toFixed(3)}, a = smoothstep(.004, -.004, d); if (a < .02) discard; vec3 c = texture2D(uArt, gl_FrontFacing ? vU : vec2(1. - vU.x, vU.y), -.6).rgb; c *= .90 + .10 * dot(normalize(vN), normalize(vec3(-.3, .6, .7))); c = c * c * .92; gl_FragColor = vec4(mix(c, inWater(c, vP), .3), a); }` }));
     this.mesh.renderOrder = 4;
   }
-  show(line, done, p) {
-    const step = done ? 99 : (p * 24) | 0, key = line[0] + done + step; if (key === this.key) return; this.key = key;
-    const g = this.c.getContext("2d"), W = 680, H = 370, fit = (s, w, px, max) => { g.font = `${w} ${px}px Archivo, system-ui, sans-serif`; const k = Math.min(1, max / g.measureText(s).width); g.font = `${w} ${px * k}px Archivo, system-ui, sans-serif`; };
-    g.fillStyle = "#fff6e2"; g.fillRect(0, 0, W, H); g.textBaseline = "alphabetic"; g.fillStyle = this.ink; fit(line[0], 800, 70, 590); g.fillText(line[0], 46, 104);
-    g.fillStyle = "#2c2a26"; fit(done ? line[2] : line[1], 600, 62, 590); g.fillText(done ? line[2] : line[1], 46, 202);
-    if (done) { g.fillStyle = "#12805a"; g.beginPath(); g.arc(78, 286, 34, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 10; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(62, 287); g.lineTo(74, 299); g.lineTo(95, 273); g.stroke(); g.fillStyle = "#12805a"; fit("Done", 750, 52, 300); g.fillText("Done", 128, 304); }
-    else { g.fillStyle = "#e5d7b6"; g.beginPath(); g.roundRect(46, 268, 588, 34, 17); g.fill(); g.fillStyle = this.ink; g.beginPath(); g.roundRect(46, 268, 40 + 548 * p, 34, 17); g.fill(); }
-    this.t.needsUpdate = true;
+  draw(key, paint) { if (key === this.key) return; this.key = key; const g = this.c.getContext("2d"); g.fillStyle = "#fff6e2"; g.fillRect(0, 0, this.c.width, this.c.height); g.textBaseline = "alphabetic"; g.textAlign = "left"; paint(g, this.c.width, this.c.height); this.t.needsUpdate = true; }
+  // a skill, and how far along it is
+  skill(line, done, p, ink) {
+    this.draw(line[0] + done + (done ? "" : (p * 24) | 0), (g) => {
+      g.fillStyle = ink; fit(g, line[0], 800, 70, 590); g.fillText(line[0], 46, 104); g.fillStyle = "#2c2a26"; fit(g, done ? line[2] : line[1], 600, 62, 590); g.fillText(done ? line[2] : line[1], 46, 202);
+      if (done) { tick(g, 78, 286, 34); g.fillStyle = "#12805a"; fit(g, "Done", 750, 52, 300); g.fillText("Done", 128, 304); }
+      else { g.fillStyle = "#e5d7b6"; g.beginPath(); g.roundRect(46, 268, 588, 34, 17); g.fill(); g.fillStyle = ink; g.beginPath(); g.roundRect(46, 268, 40 + 548 * p, 34, 17); g.fill(); }
+    });
   }
+  // a tool, and where it was used
+  used(name, where, ink) { this.draw("u" + name, (g) => { g.fillStyle = ink; fit(g, name, 800, 70, 590); g.fillText(name, 46, 104); g.fillStyle = "#6b6252"; fit(g, "Used in", 600, 48, 590); g.fillText("Used in", 46, 184); g.fillStyle = "#2c2a26"; const w = where.split(" "), half = Math.ceil(w.length / 2), rows = where.length > 19 ? [w.slice(0, half).join(" "), w.slice(half).join(" ")] : [where]; rows.forEach((t, i) => { fit(g, t, 700, 58, 590); g.fillText(t, 46, 250 + i * 62); }); }); }
+  verdict(text, yes) { this.draw("v" + text + yes, (g, w, h) => { g.textAlign = "center"; if (text === "") { g.fillStyle = "#a3230f"; fit(g, "Hmm...", 800, 110, 560); g.fillText("Hmm...", w / 2, h / 2 + 36); return; } g.fillStyle = yes ? "#12805a" : "#a3230f"; g.fillRect(0, 0, w, h); g.fillStyle = "#fff6e2"; fit(g, text, 800, 118, 560); g.fillText(text, w / 2, h / 2 + 40); }); }
+  recipe(n) { this.draw("r" + n, (g, w) => { g.fillStyle = "#ead9b2"; g.fillRect(0, 0, w, 40); g.fillStyle = "#a3230f"; fit(g, "Store brief", 800, 70, w - 90); g.fillText("Store brief", 44, 128); RECIPE.forEach((t, i) => { const y = 226 + i * 108; if (i < n) tick(g, 76, y - 20, 32); else { g.strokeStyle = "#b9a679"; g.lineWidth = 7; g.beginPath(); g.arc(76, y - 20, 29, 0, 7); g.stroke(); } g.fillStyle = i < n ? "#2c2a26" : "#8a7f68"; fit(g, t, 650, 54, w - 170); g.fillText(t, 128, y); }); g.fillStyle = "#ead9b2"; g.fillRect(0, this.c.height - 34, w, 34); }); }
 }
 
 /* ---------- the octopus ---------- */
@@ -122,12 +131,12 @@ function body(u, root) {
     const am = material(u, arm), arms = Array.from({ length: 8 }, () => { const t = new Tube(38, 14, am, skin); root.add(t.mesh); return t; }), rad = (t) => 0.165 * (1 - t) ** 0.8 + 0.028;
     const rest = [[-0.55, 0.9], [0.55, 0.9], [-1.15, 0.45], [1.15, 0.45], [-2.2, 0.5], [2.2, 0.5]];
     let wave = 0, ink = 0;   // update() says whether it is squirting ink right now
-    return { tint: [96, 246, 214], ink: "#a3230f", places: [[-1.27, 1.42, 0.42, 0.10], [1.34, 1.06, 0.56, -0.10]], poke() { wave = 1; ink = 1; },
+    return { tint: [96, 246, 214], ink: "#a3230f", small: [H, K], frag, poke() { wave = 1; ink = 1; },
       update(t, dt, s) {
         wave = max(0, wave - dt * 0.55); const bob = sin(t * 1.7) * 0.02;
         rest.forEach(([a, len], i) => { const w = i < 2 ? 0.75 : 1, tap = i === 1 ? max(0, sin(t * 5.2)) * 0.10 * s.work : 0; arms[i].set((k) => { const r = 0.34 + 1.02 * w * k, th = a + sin(t * 1.1 + i * 1.7 + k * 3) * 0.16 * k, curl = smooth(0.55, 1, k), c2 = curl * 4.6 + sin(t * 1.3 + i) * 0.35 * curl, x = sin(th) * r, z = cos(th) * r * 0.72; return [x - sin(th) * 0.16 * (1 - cos(c2)) * curl * 1.2, 0.09 + 0.46 * smooth(0.42, 0, k) + 0.24 * curl * (1 - cos(c2)) * 0.5 + tap * smooth(0.4, 1, k), z + 0.05 * sin(c2) * curl]; }, rad); });
         for (const [i, sd] of [[6, -1], [7, 1]]) { const [cx, cy, cz] = s.at[i - 6], lift = wave * 0.35 * abs(sin(t * 9)); arms[i].set(spline([[sd * 0.38, 0.52, 0.10], [sd * 0.78, 0.36, 0.34], [cx + sd * -0.06, cy - 0.78 + lift * 0.3, cz - 0.04], [cx + sd * 0.10, cy - 0.55, cz + 0.02], [cx + sd * 0.12, cy - 0.38, cz + 0.15], [cx + sd * 0.06, cy - 0.31, cz + 0.17]]), rad, [sd * 0.2, 0, 1]); }
-        root.scale.set(1 + bob * 0.5, 1 - bob, 1 + bob * 0.5); s.cardUp = wave; return ink > 0 && (ink -= dt * 1.4) > 0; } };
+        root.scale.set(1 + bob * 0.5, 1 - bob, 1 + bob * 0.5); return ink > 0 && (ink -= dt * 1.4) > 0; } };
 }
 
 // its counter: driftwood with the AI sign on the front, standing on the sand (legs is how tall)
@@ -155,19 +164,62 @@ class Ink {
   }
 }
 
+/* ---------- what it plays with ---------- */
+export const round = (x, y, z, a, b, c, q) => hypot(max(abs(x) - a + q, 0), max(abs(y) - b + q, 0), max(abs(z) - c + q, 0)) - q;
+export const solid = (sdf, lo, hi, step, paint) => tagged(sculpt(sdf, lo, hi, step), paint);
+function finds() { // a fish, a boot and a shell
+  const fish = solid((x, y, z) => { let d = ball(x, y, z, 0, 0, 0, 0.27, 0.19, 0.09); d = blend(d, ball(x, y, z, 0.33, 0.02, 0, 0.09, 0.17, 0.025), 0.10); return blend(d, ball(x, y, z, 0.02, 0.17, 0, 0.15, 0.09, 0.025), 0.06); }, [-0.36, -0.3, -0.16], [0.5, 0.34, 0.16], 0.024, (x, y, z) => { const eye = hypot(x + 0.17, y - 0.04); return eye < 0.034 && abs(z) > 0.03 ? [[0.02, 0.02, 0.03], 4, 1] : eye < 0.055 && abs(z) > 0.03 ? [[1, 1, 1], 0, 1] : [x > 0.24 || abs(sin(x * 15 + y * 3)) < 0.3 ? [1.0, 0.86, 0.16] : [0.10, 0.45, 0.98], 0, 1]; });
+  const boot = solid((x, y, z) => { let d = limb(x, y, z, [0.07, 0.30, 0], [0.07, -0.10, 0], 0.125, 0.11); d = blend(d, limb(x, y, z, [0.05, -0.17, 0], [-0.19, -0.19, 0], 0.10, 0.095), 0.12); d = min(d, round(x + 0.05, y + 0.28, z, 0.24, 0.035, 0.11, 0.03)); return max(d, -ball(x, y, z, 0.07, 0.42, 0, 0.09, 0.16, 0.09)); }, [-0.4, -0.38, -0.2], [0.28, 0.46, 0.2], 0.024, (x, y) => [y < -0.245 ? [0.12, 0.08, 0.06] : y > 0.30 ? [0.75, 0.52, 0.26] : [0.52, 0.28, 0.12], 0, 1]);
+  const shell = solid((x, y, z) => { const a = Math.atan2(z, y), k = clamp((x + 0.30) / 0.60), rad = 0.02 + 0.21 * k + 0.030 * sin(k * 30 + a) - 0.12 * smooth(0.85, 1.1, k); return max((hypot(y, z) - rad) * 0.7, abs(x) - 0.33); }, [-0.38, -0.3, -0.3], [0.38, 0.3, 0.3], 0.024, (x) => [mix3([1.0, 0.92, 0.80], [0.98, 0.52, 0.42], 0.5 + 0.5 * sin(x * 38)), 3, 1]);
+  return [fish, boot, shell].map((m) => join([m]));
+}
+const PULL = (t, a, b) => smooth(a, b, t);
+
 export function buildOctopus(legs) {
-  const group = new Obj(), root = new Obj(); group.add(root); const u = { ...shared, uFace: { value: null } }, me = body(u, root), face = new Face(me.tint); u.uFace.value = face.t;
-  const lines = LINES, cards = me.places.map((p, i) => { const c = new Card(u, me.ink); group.add(c.mesh); c.clock = i ? 1.9 : 0; c.pop = 1; return c; });
-  const shade = mesh(new T.PlaneGeometry(3.6, 1.7), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`, fragmentShader: `precision highp float; varying vec2 vU; void main() { float d = length(vU - .5) * 2.; gl_FragColor = vec4(.01, .03, .06, smoothstep(1., .15, d) * .72); }` })); shade.rotation.x = -PI / 2; shade.position.y = 0.012; shade.renderOrder = -1; group.add(shade);
-  const ink = new Ink(); group.add(ink.mesh, counter(legs));
-  const s = { work: 1, p: 0, at: me.places.map((p) => [...p]), lx: 0, ly: 0, cardUp: 0 }; let mood = "", moodT = 0, blink = 2, WORK = 3.4, DONE = 2.6;
-  return { group, inkSize: ink.size, poke() { me.poke(); mood = "heart"; moodT = 1.5; },
+  const group = new Obj(), root = new Obj(); group.add(root); const u = { ...shared, uFace: { value: null } }, me = body(u, root), face = new Face(me.tint), ink = new Ink(); u.uFace.value = face.t;
+  const shade = mesh(new T.PlaneGeometry(3.6, 1.7), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`, fragmentShader: `precision highp float; varying vec2 vU; void main() { float d = length(vU - .5) * 2.; gl_FragColor = vec4(.01, .03, .06, smoothstep(1., .15, d) * .72); }` })); shade.rotation.x = -PI / 2; shade.position.y = 0.012; shade.renderOrder = -1;
+  group.add(shade, ink.mesh, counter(legs));
+
+  const left = new Card(CW, CH), right = new Card(1.16, 0.62), scroll = new Card(1.22, 1.06, 0.05); group.add(left.mesh, right.mesh, scroll.mesh);
+  const plain = material(u), rolls = [0, 1].map(() => { const t = new Tube(8, 10, plain, [0.62, 0.36, 0.16]); t.set((k) => [(k - 0.5) * 1.38, 0, 0], (k) => (k < 0.02 || k > 0.98 ? 0.03 : 0.055), [0, 0, 1]); group.add(t.mesh); return t.mesh; });
+  // a glowing jar for the other tools
+  const hue = { value: new T.Vector3(0.1, 0.75, 0.95) }, jar = new Obj(), glass = new Tube(24, 22, material({ ...u, uHue: hue }, `float rim = pow(1. - max(dot(n, v), 0.), 2.); alb = uHue * .35; glow = uHue * (.45 + .9 * smoothstep(.75, .1, vU.x) + rim * .8) + vec3(1.) * smoothstep(.16, .08, texture2D(uNoise, vec2(vU.y * 2., vU.x * 1.2 - uT * .06)).b) * .9; rough = .08;`), [1, 1, 1]), cork = new Tube(6, 14, plain, [0.70, 0.45, 0.24]);
+  const wall = [0.02, 0.24, 0.27, 0.28, 0.28, 0.28, 0.27, 0.24, 0.18, 0.18, 0.20]; glass.set((k) => [0, k * 0.72, 0], (k) => { const q = k * 10, i = min(9, q | 0); return lerp(wall[i], wall[i + 1], q - i); }, [0, 0, 1]); cork.set((k) => [0, 0.68 + k * 0.16, 0], (k) => (k > 0.99 ? 0.001 : 0.155), [0, 0, 1]); jar.add(glass.mesh, cork.mesh); group.add(jar);
+  // three babies, each its own colour, with something to carry
+  const kid = join([...me.small, ...Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.283 + 0.3; return tagged(sculpt((x, y, z) => limb(x, y, z, [sin(a) * 0.3, 0.42, cos(a) * 0.3], [sin(a) * 0.75, 0.12, cos(a) * 0.75], 0.2, 0.12), [-1, -0.05, -1], [1, 0.75, 1], 0.09), () => [[0.93, 0.25, 0.17], 0, 0.85]); })]);
+  const kids = [[0.05, 0.62, 0.70], [1.0, 0.66, 0.10], [0.92, 0.32, 0.72]].map((c, i) => {
+    const o = new Obj(), m = mesh(kid, material({ ...u, uKid: { value: new T.Vector3(...c) } }, me.frag + ` if (vK.x < .5) alb = uKid * uKid * (.55 + dot(alb, vec3(.5)) );`, {}, `if (aK.x < .5 && q.y < .5) { float w = (.5 - q.y); q.xz *= 1. + sin(uT * 7. + ${i}.) * .5 * w; q.y -= cos(uT * 7. + ${i}.) * .25 * w; }`)); const note = new Card(0.9, 0.62, 0.08); note.draw("n", (g, w, h) => { g.fillStyle = "#a3230f"; g.fillRect(40, 44, w * 0.6, 40); g.fillStyle = "#b9a679"; for (let k = 0; k < 3; k++) g.fillRect(40, 124 + k * 58, w - 80 - (k === 2 ? 120 : 0), 26); }); note.mesh.position.set(0, 2.85, 0.35); o.add(m, note.mesh); group.add(o); return { o, note: note.mesh };
+  });
+  // things to sort, the light that looks at them, and a bucket
+  const things = finds().map((g) => { const m = mesh(g, plain); group.add(m); return m; }), beam = mesh(new T.PlaneGeometry(1, 1, 1, 8), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uT: shared.uT, uOn: { value: 0 } }, vertexShader: `varying vec2 vU; void main() { vU = uv; vec3 q = position; q.x *= mix(1.25, .5, uv.y); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(q, 1.); }`, fragmentShader: `precision highp float; uniform float uT, uOn; varying vec2 vU; void main() { float e = smoothstep(.5, .3, abs(vU.x - .5)), s = smoothstep(.10, .0, abs(fract(vU.y + uT * 1.3) - .5)); gl_FragColor = vec4(vec3(.15, 1., .80) * e * (.16 + .6 * s) * uOn, 1.); }` })); group.add(beam); beam.position.set(0, 0.66, 1.18); beam.scale.set(0.62, 0.62, 1); beam.rotation.x = -0.35; beam.renderOrder = 3;
+  const pail = new Tube(12, 20, material(u, `float b = smoothstep(.05, .03, abs(vU.x - .30)) + smoothstep(.05, .03, abs(vU.x - .80)); alb *= .7 + .5 * step(.12, fract(vU.y * 12.)); alb = mix(alb, vec3(.8, .55, .2), b);`), [0.55, 0.32, 0.15]); pail.set((k) => [0, k * 0.42, 0], (k) => 0.21 + 0.06 * k, [0, 0, 1]); pail.mesh.position.set(-1.12, 0.01, 0.78); group.add(pail.mesh);
+
+  const s = { work: 1, at: [[-1.27, 1.42, 0.42], [1.34, 1.06, 0.56]], lx: 0, ly: 0 }, HOME = [[-1.27, 1.42, 0.42], [1.34, 1.06, 0.56]], LONG = 9, WORK = 5.6; let mood = "", moodT = 0, blink = 2, act = 0, clock = 0, next = 0, gap = 0, asked = null, bump = 0, was = 0;
+  const start = (i, info) => { act = i; clock = was = 0; asked = info || null; gap = 1; };
+  return { group, inkSize: ink.size, now: () => act, poke() { me.poke(); mood = "heart"; moodT = 1.5; bump = 1; },
+    // show skill i now. 0 to 2 are the AI ones; the others hold up a jar and say where it was used
+    show(i, info) { start(i, info); next = i < 3 ? (i + 1) % 3 : next; mood = "happy"; moodT = 0.7; },
     update(t, dt, look) {
-      s.lx += (look.x - s.lx) * (1 - Math.exp(-dt * 6)); s.ly += (look.y - s.ly) * (1 - Math.exp(-dt * 6));
-      cards.forEach((c, i) => { const was = c.clock % (WORK + DONE); c.clock += dt; const now = c.clock % (WORK + DONE), round = (c.clock / (WORK + DONE)) | 0; if (was < WORK && now >= WORK) { if (moodT <= 0) { mood = "happy"; moodT = 1; } } if (now < was) c.pop = 0; c.pop = min(1, c.pop + dt * 3.2);
-        if (!i) { s.work = now < WORK ? 1 : 0; s.p = now / WORK; } c.show(lines[(round + i) % 3], now >= WORK, clamp(now / WORK));
-        const [x, y, z, r] = me.places[i], k = 1 - (1 - c.pop) ** 3; s.at[i] = [x, y + sin(t * 1.3 + i * 2) * 0.045 + s.cardUp * 0.12 * abs(sin(t * 9 + i)), z]; c.mesh.position.set(...s.at[i]); c.mesh.rotation.set(0, r * 1.6 + (1 - k) * 1.4, r * 0.5 + sin(t * 1.1 + i) * 0.03); c.mesh.scale.setScalar(0.75 + 0.25 * k); });
+      s.lx += (look.x - s.lx) * (1 - Math.exp(-dt * 6)); s.ly += (look.y - s.ly) * (1 - Math.exp(-dt * 6)); bump = max(0, bump - dt * 0.55); gap = max(0, gap - dt * 2.4);
+      was = clock; clock += dt; if (clock > LONG) { start(next); next = (next + 1) % 3; }
+      const c = clock, ai = act < 3, done = c > WORK, end = 1 - PULL(c, LONG - 0.5, LONG), pop = (a, b) => { const k = clamp((c - a) / (b - a)); return (1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2) * end; }; s.work = done || !ai ? 0 : 1;
+      if (ai && was < WORK && done) { mood = "happy"; moodT = 2.2; }
+      const float = (i) => { const h = HOME[i]; s.at[i] = [h[0], h[1] + sin(t * 1.3 + i * 2) * 0.045 + bump * 0.12 * abs(sin(t * 9 + i)), h[2]]; return s.at[i]; }, set = (m, on, p, k = 1) => { m.visible = on && k > 0.02; if (m.visible) { m.position.set(...p); m.scale.setScalar(k); } };
+      // the left arm always holds the card with the skill's name
+      { const p = float(0); if (ai) left.skill(SHOWS[act], done, clamp(c / WORK), me.ink); else left.used(asked.name, asked.used, me.ink); left.mesh.position.set(...p); left.mesh.rotation.set(0, 0.16 + gap * 1.3, 0.05 + sin(t * 1.1) * 0.03); left.mesh.scale.setScalar(1 - gap * 0.25); }
+      const p = float(1), tilt = -0.05 + sin(t * 1.1 + 1) * 0.03;
+      // Claude Skills: the scroll rolls open and checks itself off
+      { const on = act === 0, k = on ? PULL(c, 0.1, 0.9) * end : 0, h = 1.06; const y = p[1] + 0.26; scroll.recipe(clamp(Math.floor((c - 1.0) / 1.45), 0, 3)); set(scroll.mesh, on && k > 0.03, [p[0], y, p[2]]); scroll.roll.value = k; scroll.mesh.rotation.set(0, -0.14, tilt); rolls.forEach((m, i) => { set(m, on && end > 0.03, [p[0] + (i ? sin(tilt) * h * k : 0), y + h / 2 - (i ? h * k : 0), p[2] + 0.05]); m.rotation.set(0, -0.14, tilt); }); }
+      // Copilot Studio: the babies swim off, and come back with news
+      kids.forEach(({ o, note }, i) => { const on = act === 1, a = c - i * 0.32, side = [-1, 1, 1][i], out = PULL(a, 1.0, 2.3) - PULL(a, 3.1, 4.5), hx = [-0.62, 0.02, 0.64][i], hop = done ? abs(sin(t * 5 + i * 0.9)) * 0.12 : 0; o.visible = on && pop(0.15 + i * 0.22, 0.7 + i * 0.22) > 0.02; if (!o.visible) return; o.position.set(hx + side * out * (2.5 + i * 0.3), 0.02 + hop + out * (1.5 + i * 0.35) + sin(out * PI) * 0.35, 1.0 + 0.45 * sin(out * PI) - out * 0.8); o.rotation.set(0, side * out * 0.9 * (a > 2.7 ? -1 : 1), -side * sin(out * PI) * 0.35 * (a > 2.7 ? -1 : 1)); o.scale.setScalar(max(0.01, pop(0.15 + i * 0.22, 0.7 + i * 0.22)) * 0.23); note.visible = a > 2.7; });
+      // Classification: look, decide, then the fish swims on and the rest goes in the bucket
+      { const on = act === 2, q = c / 1.8, i = min(2, q | 0), f = q - i; let say = "", yes = false; beam.material.uniforms.uOn.value = on && c < 5.4 ? smooth(0.26, 0.34, f) * smooth(0.62, 0.54, f) : 0; beam.visible = beam.material.uniforms.uOn.value > 0.01;
+        things.forEach((m, j) => { const k = q - j; m.visible = on && k > 0 && k < 1.35; if (!m.visible) return; const isFish = FINDS[j][1], come = smooth(0, 0.3, k), go = smooth(0.62, isFish ? 1.3 : 1.0, k), w = sin(t * 9) * 0.12; m.position.set(lerp(2.7, 0, come) + (isFish ? -3.2 : -1.12) * go, 0.36 + sin(t * 3 + j) * 0.03 + (isFish ? go * 0.9 : sin(go * PI) * 0.75 - go * 0.12), 1.30 - (isFish ? 0 : 0.5 * go)); m.rotation.set(0, isFish ? w : 0.3 + t * 0.5, isFish ? -go * 0.3 : go * 5 + sin(t * 2) * 0.1); m.scale.setScalar(isFish ? 1 : max(0.01, 1 - smooth(0.98, 1.06, k))); });
+        if (on && (f > 0.5 || c > 5.4)) { say = FINDS[i][0]; yes = FINDS[i][1]; } if (on) right.verdict(say, yes); const k = on ? pop(0.1, 0.5) : 0; set(right.mesh, on, p, k * (1 + 0.12 * smooth(0.5, 0.56, f) * smooth(0.7, 0.56, f))); right.mesh.rotation.set(0, -0.16, tilt * 1.6); const b = on ? pop(0.2, 0.7) : 0; pail.mesh.visible = b > 0.02; pail.mesh.scale.setScalar(max(b, 0.01)); if (on && !done && f > 0.62 && f < 0.7 && moodT <= 0) { mood = yes ? "happy" : "blink"; moodT = 0.45; } }
+      // any other tool: a glowing jar from the shelf
+      { const k = ai ? 0 : pop(0.05, 0.5); if (!ai && asked) hue.value.set(...asked.hue); set(jar, !ai, [p[0] - 0.02, p[1] - 0.30, p[2] - 0.02], k * 1.15); jar.rotation.set(0, t * 0.8, tilt * 2); }
+      if (act === 1) s.at[1] = [1.28 + sin(t * 7) * 0.16, 1.30, 0.56];    // waving goodbye
       ink.update(dt, me.update(t, dt, s)); moodT -= dt; blink -= dt; if (blink < -0.12) blink = 1.4 + Math.random() * 3;
-      if (moodT > 0) face.draw(mood, 0, 0, "smile"); else if (s.work && s.p > 0.5 && s.p < 0.78) face.draw("load", 0, 0, ((t * 4) | 0) % 3); else face.draw(blink < 0 ? "blink" : "open", Math.round(s.lx * 3), Math.round(-s.ly * 2), "smile");
+      if (moodT > 0) face.draw(mood, 0, 0, "smile"); else if (act === 0 && c > 1 && c < 2.2) face.draw("load", 0, 0, ((t * 4) | 0) % 3); else if (act === 2 && s.work) face.draw(blink < 0 ? "blink" : "open", c % 1.8 < 0.5 ? 2 : 0, 2, "o"); else face.draw(blink < 0 ? "blink" : "open", Math.round(s.lx * 3), Math.round(-s.ly * 2), "smile");
     } };
 }

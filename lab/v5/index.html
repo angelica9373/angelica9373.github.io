@@ -152,14 +152,32 @@
       </div>
     </section>
 
-    <section class="page" id="tools" data-tale="Never leave the reef without them." tabindex="-1" aria-labelledby="h-tools">
+    <section class="page" id="tools" data-tale="Tap a skill. The octopus loves to show off." tabindex="-1" aria-labelledby="h-tools">
       <div class="col">
         <h2 id="h-tools">Tools of the trade</h2>
         <dl class="tools">
-          <div><dt>Microsoft</dt><dd>Power BI and DAX, Power Query, Power Pages, Dataverse, Power Automate, Microsoft Fabric, advanced Excel</dd></div>
-          <div><dt>AI</dt><dd>Claude Skills, Copilot Studio agents, AI-assisted classification</dd></div>
-          <div><dt>Independent</dt><dd>SQL, Python, JavaScript, Placer.ai</dd></div>
+          <div><dt>Microsoft</dt><dd>
+            <button type="button" data-skill="3" data-used="Quality review redesign">Power BI and DAX</button>
+            <button type="button" data-skill="4" data-used="Quality review redesign">Power Query</button>
+            <button type="button" data-skill="5" data-used="Store intelligence app">Power Pages</button>
+            <button type="button" data-skill="6" data-used="Store intelligence app">Dataverse</button>
+            <button type="button" data-skill="7" data-used="Store intelligence app">Power Automate</button>
+            <button type="button" data-skill="8" data-used="Production data pipeline">Microsoft Fabric</button>
+            <button type="button" data-skill="9" data-used="Quality review redesign">Advanced Excel</button>
+          </dd></div>
+          <div><dt>AI</dt><dd>
+            <button type="button" data-skill="0" data-used="Executive store briefs">Claude Skills</button>
+            <button type="button" data-skill="1" data-used="Competitor tracking">Copilot Studio agents</button>
+            <button type="button" data-skill="2" data-used="Store assortment analysis">AI-assisted classification</button>
+          </dd></div>
+          <div><dt>Independent</dt><dd>
+            <button type="button" data-skill="10" data-used="Store assortment analysis">SQL</button>
+            <button type="button" data-skill="11" data-used="Competitor tracking">Python</button>
+            <button type="button" data-skill="12" data-used="Store intelligence app">JavaScript</button>
+            <button type="button" data-skill="13" data-used="Competitor tracking">Placer.ai</button>
+          </dd></div>
         </dl>
+        <p class="used" id="used" aria-live="polite"></p>
       </div>
     </section>
 
