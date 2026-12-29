@@ -11,6 +11,7 @@ import { buildSurface, swell, ISLES } from "./surface.js";
 import { buildCrabs, CARD } from "./crab.js";
 import { buildMarket, GAP, PERCH } from "./market.js";
 import { buildOctopus } from "./octopus.js";
+import { setWorld, buildJellies } from "./glow.js";
 
 // ---------- camera shots: one per page, blended by scroll ----------
 // y: how deep. dist / around / lift: camera distance, angle around the fish
@@ -120,6 +121,9 @@ export function createOcean(canvas, { light, reduced, answers }) {
   const smallGeo = smallGeometry(); smallGeo.setAttribute("aSwim", swim);
   const smallMat = fishMaterial(true), shoal = new T.InstancedMesh(smallGeo, smallMat, small.length); shoal.frustumCulled = false; shoal.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(shoal);
   small.forEach((f, i) => { swim.array[i * 3 + 1] = f.s.warm * 0.5 + sr() * 0.49; });
+
+  // ---------- small glowing jellyfish in the darker water ----------
+  const jellies = buildJellies(light); scene.add(jellies.mesh);
 
   // ---------- drifting specks ----------
   const specks = new T.BufferGeometry(), nS = light ? 500 : 1100, sp = new Float32Array(nS * 3); for (let i = 0; i < nS * 3; i++) sp[i] = sr();
@@ -298,6 +302,8 @@ export function createOcean(canvas, { light, reduced, answers }) {
     const swim2 = SWIM * smooth(FLOOR + 0.05, LAST - 0.03, c); crabs.forEach((b) => { b.x += swim2 - swum; }); swum = swim2;      // from the crabs the fish swims on along the sand, to where the hook drops in
     if (c > STALL + 0.3 && still > 0) { const want = clearing + swum + PERIOD * Math.round((off - clearing - swum) / PERIOD); if (fresh || still === 1) off = want; else off += (want - off) * ease(3); } else off += speed * (1 - here) * dt;
     { const m = shared.uMk.value; m[0] = at; m[1] = open ? 1 : 0; m[2] = open ? smooth(KELP + 0.15, SHOP - 0.1, c) * (1 - smooth(STALL + 0.1, STALL + 0.8, c)) : 0; market.show(open, place === WATERISH ? smooth(KELP - 0.75, KELP - 0.15, c) * (1 - smooth(SHOP - 0.5, SHOP - 0.05, c)) : 0); }
+    setWorld(c, reel >= 0 && !ashore ? smooth(0.15, 0.9, ride) : 0); jellies.show(place === WATERISH || split ? smooth(FLOOR - 0.6, FLOOR - 0.1, c) + 0.85 * smooth(1.6, 2, c) * (1 - smooth(KELP + 0.1, KELP + 0.5, c)) : 0);
+    { const t = shared.uTouch.value; tmp.set(cursor.x, cursor.y, 0.5).unproject(camera).sub(camera.position).normalize(); t[0] = tmp.x; t[1] = tmp.y; t[2] = tmp.z; t[3] = k; shared.uSwim.value.copy(pos); }
     shared.uT.value = time % 3600; shared.uOff.value = off % (PERIOD * 40);
     const o = ((off % PERIOD) + PERIOD) % PERIOD; reef.ground.forEach((g, i) => { g.position.x = o + (i - 2) * PERIOD; g.updateMatrixWorld(); });
 

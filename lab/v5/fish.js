@@ -129,7 +129,7 @@ const LIGHT = /* glsl */`
   // sun, sky light, bounce from the sand, wet highlight and reflection
   vec3 shade(vec3 alb, vec3 n, float gloss, float spec, float thin) {
     vec3 v = normalize(cameraPosition - vP), h = normalize(v + uSun);
-    float dl = dot(n, uSun), sun = max(dl, 0.) * (1. - thin * .5) * .95 + thin * (.3 + .55 * max(-dl, 0.)) , c = caustics(vP, 1.2), d = down(vP);
+    float dl = dot(n, uSun), sun = max(dl, 0.) * (1. - thin * .5) * .95 + thin * (.3 + .55 * max(-dl, 0.)) , c = caustics(vP, 1.2), d = max(down(vP), .40);
     vec3 amb = mix(vec3(.10, .16, .17), vec3(.34, .52, .56), smoothstep(-.8, 1., n.y));
     vec3 col = alb * (amb * .85 + vec3(1., .95, .80) * sun * (.48 + c * 1.7)) * d;
     if (uAir > .5) col += alb * (vec3(.42, .46, .50) * max(dot(n, normalize(vec3(-.35, .45, .85))), 0.) + vec3(.95, .90, .74) * pow(1. - max(dot(n, v), 0.), 2.) * .6);   // daylight: light from your side and a sunny edge
@@ -178,7 +178,7 @@ const HERO = /* glsl */`
       col = shade(alb, n, 90., .75, 0.);
       // skin like brushed metal: it takes on the colour of the water around it, and glows where the sun rakes across
       vec3 metal = mix(vec3(1., .86, .52), vec3(.45, .85, 1.), smoothstep(-.1, .6, yy)), hv = normalize(v + uSun); float glow = pow(max(dot(n, hv), 0.), 14.);
-      col += surround(reflect(-v, n)) * metal * (.22 + .30 * each * show) * smoothstep(-1.1, -.2, y + .3) + metal * glow * (.10 + .30 * caustics(vP, 1.)) * (1. + each * 1.6 * show) * down(vP);
+      col += surround(reflect(-v, n)) * metal * (.22 + .30 * each * show) * smoothstep(-1.1, -.2, y + .3) + metal * glow * (.10 + .30 * caustics(vP, 1.)) * (1. + each * 1.6 * show) * max(down(vP), .40);
       // pearly sheen that shifts with the angle
       float fr = 1. - max(dot(n, v), 0.);
       col += (0.5 + 0.5 * cos(6.283 * (fr * 1.1 + s * .7 + vec3(.0, .33, .60)))) * vec3(.06, .15, .18) * pow(fr, 1.8) * (.6 + caustics(vP, 2.));
@@ -189,7 +189,7 @@ const HERO = /* glsl */`
       alb = mix(vec3(.004), mix(vec3(.62, .46, .14), vec3(.16, .15, .05), smoothstep(.6, .9, r)), smoothstep(.54, .59, r));
       alb = mix(alb, vec3(.01, .03, .05), smoothstep(.88, .97, r));
       col = shade(alb, n, 420., 1.6, 0.);
-      col += smoothstep(.17, .09, length(vec2(r * cos(vUv.y * 6.283) + .20, r * sin(vUv.y * 6.283) - .34))) * vec3(1.3, 1.5, 1.45) * down(vP);
+      col += smoothstep(.17, .09, length(vec2(r * cos(vUv.y * 6.283) + .20, r * sin(vUv.y * 6.283) - .34))) * vec3(1.3, 1.5, 1.45) * max(down(vP), .40);
     } else {
       // fins: thin, lit from behind, with visible rays
       float rays, u = vUv.x, t = vUv.y; vec3 a, b;
@@ -202,7 +202,7 @@ const HERO = /* glsl */`
       alb = mix(a, b, smoothstep(.0, .95, t)) * (.62 + .55 * web) * (1. - .42 * line); alpha *= mix(1., .80, smoothstep(.2, .9, t) * (1. - line));   // thin skin between dark rays
       if (vPart < 1.5) alb = mix(alb, vec3(.03, .30, .52), smoothstep(.55, .72, texture2D(uNoise, vL.xy * vec2(.7, 1.1)).g) * .45);
       n = normalize(n + vec3((fract(rays) - .5) * .5, 0., 0.));
-      col = shade(alb, n, 40., .55, 1.); col += alb * alb * vec3(.9, 1.1, 1.) * pow(max(dot(-v, uSun), 0.) * .6 + .28, 1.5) * (1. - line * .55) * smoothstep(.1, .9, t) * down(vP) * .8;   // light glowing through the skin of the fin
+      col = shade(alb, n, 40., .55, 1.); col += alb * alb * vec3(.9, 1.1, 1.) * pow(max(dot(-v, uSun), 0.) * .6 + .28, 1.5) * (1. - line * .55) * smoothstep(.1, .9, t) * max(down(vP), .40) * .8;   // light glowing through the skin of the fin
     }
     gl_FragColor = vec4(inWater(col, vP), alpha);
   }`;

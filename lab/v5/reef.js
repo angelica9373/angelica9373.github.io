@@ -105,6 +105,25 @@ const FRAG = /* glsl */`
     vec3 col = alb * (amb * ao + vec3(1., .94, .78) * sun * mix(ao, 1., .5) * (.56 + c * 1.55)) * d * 1.32;
     col += alb * lit;
     col += waterColor(vec3(0., .6, 0.), cameraPosition.y) * pow(1. - max(dot(n, v), 0.), 3.) * wet * ao;
+    col *= mix(vec3(.34, .80, 1.35), vec3(1.), smoothstep(.30, .95, uDeep.x));      // only blue light reaches the deep
+    #if KIND >= 2 && KIND != 8 // living light, stronger the deeper you are
+      if (uDeep.y > .01) {
+        vec3 hue = pow(vTint / max(max(vTint.r, vTint.g), vTint.b), vec3(2.8)); hue = mix(hue, vec3(.0, .72, 1.), .22 + .40 * fract(vTint.r * 37.)); float m;
+        #if KIND == 2
+          m = (1. - gr) * .75 * vA;
+        #elif KIND == 3
+          m = smoothstep(.62, 1., vA) * 1.1 + smoothstep(.17, .06, po.b) * .5 * vA;
+        #elif KIND == 4
+          m = smoothstep(.80, 1., vA) * (gl_FrontFacing ? 1.1 : .5) + smoothstep(.16, .06, po.b) * .7;
+        #elif KIND == 5
+          m = .20 + .55 * smoothstep(.45, 1., vA);
+        #elif KIND == 7
+          m = smoothstep(.13, .05, texture2D(uNoise, vO.xy * .55 + vO.z * .3).b) * .8; hue = vec3(.55, 1., .25);
+        #else
+          m = smoothstep(.55, 1., vA) * .8;
+        #endif
+        col += hue * m * alive(vP) * .95; }
+    #endif
     gl_FragColor = vec4(inWater(col, vP), alpha);
   }`;
 
