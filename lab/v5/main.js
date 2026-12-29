@@ -143,9 +143,9 @@ function placeStory(spots, first = false) {
   } catch (err) { console.warn("3D scene unavailable, showing the still version.", err); ocean = null; document.body.classList.add("no-3d"); return; }
 
   const at = (e, f) => f((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-  addEventListener("pointermove", (e) => { at(e, ocean.point); document.body.style.cursor = ocean.crabAt() >= 0 ? "pointer" : ""; }, { passive: true });
+  addEventListener("pointermove", (e) => { at(e, ocean.point); document.body.style.cursor = ocean.crabAt() >= 0 || ocean.octoAt() ? "pointer" : ""; }, { passive: true });
   addEventListener("touchmove", (e) => at(e.touches[0], ocean.point), { passive: true });
-  addEventListener("click", (e) => { if (e.target.closest("a, button, .story") || getSelection().toString()) return; at(e, ocean.burst); setTimeout(() => { const i = ocean.crabAt(); if (i >= 0) openStory(i); }, 60); });
+  addEventListener("click", (e) => { if (e.target.closest("a, button, .story") || getSelection().toString()) return; at(e, ocean.burst); setTimeout(() => { const i = ocean.crabAt(); if (i >= 0) openStory(i); if (ocean.octoAt()) ocean.pokeOcto(); }, 60); });
 
   ocean.jump(target); let last = performance.now(), n = 0;
   const tick = (now) => {

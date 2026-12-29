@@ -10,6 +10,7 @@ import { buildReef, height, mound, Shape, V } from "./reef.js";
 import { buildSurface, swell, ISLES } from "./surface.js";
 import { buildCrabs, CARD } from "./crab.js";
 import { buildMarket, GAP, PERCH } from "./market.js";
+import { buildOctopus } from "./octopus.js";
 
 // ---------- camera shots: one per page, blended by scroll ----------
 // y: how deep. dist / around / lift: camera distance, angle around the fish
@@ -27,7 +28,7 @@ const SHOTS = [
   { y: -16.7, dist: 12.6, around: -0.55, lift: 0.04, at: [0.42, -0.06], tall: [0.0, 0.44], blur: 0.4, T: MKT },
   { y: -16.7, dist: 12.8, around: -0.12, lift: 0.08, at: [0.46, 0.10], tall: [0.0, 0.50], blur: 0.4, T: MKT },
   { y: -16.7, dist: 12.8, around: -0.36, lift: 0.07, at: [0.44, 0.10], tall: [0.0, 0.48], blur: 0.4, T: MKT },
-  { y: -16.9, dist: 12.6, around: 0.10, lift: 0.05, at: [0.44, 0.06], tall: [0.0, 0.44], blur: 0.4, T: MKT },                        // 10 the tool stall
+  { y: -16.9, dist: 12.6, around: 0.10, lift: 0.05, at: [0.52, 0.40], tall: [0.05, 0.76], blur: 0.4, T: MKT },                        // 10 the tool stall
   { y: -21.0, dist: 9.6, around: 0.0, lift: 0.17, at: [0.40, 0.46], tall: [-0.05, 0.70], blur: 0.3, T: { y: -24.0, lift: 0.42, dist: 10.5 } }, // 11 ocean floor, crabs
   { y: -19.3, dist: 10.2, around: 0.24, lift: 0.03, at: [0.46, -0.02], tall: [0.12, 0.46], blur: 0.35 },                       // 12 still on the ocean floor: the hook drops in
 ];
@@ -102,6 +103,10 @@ export function createOcean(canvas, { light, reduced, answers }) {
   let SWIM = 15; { let best = 1e9; for (let o = 13; o < 26; o += 1) { let v = 0; for (let x = -7; x <= 7; x += 1.5) for (let z = -3; z <= 11; z += 1.5) v = Math.max(v, mound(x - clearing - o + PERIOD * 4, z)); if (v < best) { best = v; SWIM = o; } } }
   // ---------- the reef market ----------
   const market = buildMarket(light, reef); market.objs.forEach((o) => scene.add(o));
+
+  // ---------- the octopus at the tool stall, next to the AI skills ----------
+  const OCTO = { wide: { x: -0.7, y: 3.8, z: 1.6, size: 1.2 }, tall: { x: 0.64, y: 3.4, z: 2.0, size: 1.46 } }, helper = buildOctopus(3.4), eyes = { x: 0, y: 0 }, octoAt = new T.Vector3(); let onOcto = false;   // where its counter stands (from the middle of the stall), how high, and its size
+  helper.group.visible = false; scene.add(helper.group);
 
   // ---------- small fish: three schools that keep formation and scatter from you ----------
   const SCHOOLS = [
@@ -406,6 +411,14 @@ export function createOcean(canvas, { light, reduced, answers }) {
         m.position.copy(palAt); m.visible = true; walk = shop ? clamp(1 - up2) : tall ? 0.2 : 1; m.rotation.set(0, az * 0.8 + 0.25 * walk, shop ? 0 : (height(x + 0.4 - off, z) - height(x - 0.4 - off, z)) * 0.8); if (shop || !tall) blobs.set([x, z, 1.05 * ps, 0.75], 0);
       }
       m.scale.set(ps, ps, ps); pal.wave += (wave - pal.wave) * ease(5); pal.u.uWave.value = pal.wave; pal.u.uWalk.value += (walk - pal.u.uWalk.value) * ease(6); pal.u.uStep.value += dt * (0.4 + walk * 9); }
+    // ---------- the octopus: watches your cursor, or the fish when you are away ----------
+    { const g = helper.group, P = tall ? OCTO.tall : OCTO.wide; g.visible = open && c > STALL - 0.95 && c < FLOOR - 0.06; onOcto = false;
+      if (g.visible) {
+        g.position.set(at - (STALL - SHOP) * GAP + P.x, SAND + P.y, P.z); g.scale.setScalar(P.size); octoAt.copy(g.position); octoAt.y += 1.25 * P.size; const h = P.size * 1.25; tmp.copy(octoAt).project(camera); const far = camera.position.distanceTo(octoAt), sx = tmp.x, sy = tmp.y;
+        const wide = h / (half(far) * camera.aspect), high = h / half(far); onOcto = Math.abs(cursor.x - sx) < wide && Math.abs(cursor.y - sy) < high && Math.abs(c - STALL) < 0.3;
+        tmp.copy(pos).sub(octoAt); eyes.x = clamp(lerp(tmp.x / 5, (cursor.x - sx) / (wide * 2), k), -1, 1); eyes.y = clamp(lerp(tmp.y / 4, (cursor.y - sy) / (high * 1.6), k), -1, 1);
+        helper.inkSize.value = (renderer.domElement.height * P.size) / Math.tan((camera.fov * Math.PI) / 360); helper.update(time, reduced ? dt * 0.5 : dt, eyes);
+      } }
     // goods lean out toward the cursor
     if (open) { tmp.set(cursor.sx, cursor.sy, 0.5).unproject(camera).sub(camera.position).normalize(); const d = (market.shelf - camera.position.z) / tmp.z; market.uPick.value.copy(tmp.multiplyScalar(d).add(camera.position)); if (!(k * calm > 0.3)) market.uPick.value.y = -99; }
     { const y = lerp(height(pos.x - off, pos.z), SAND, here), up2 = pos.y - y; blobs.set([pos.x + 0.54 * up2, pos.z - 0.41 * up2, 1.5 + up2 * 0.12, place === WATERISH ? 0.6 * smooth(9, 2, up2) : 0], 12); }
@@ -425,7 +438,7 @@ export function createOcean(canvas, { light, reduced, answers }) {
     });
     bP.needsUpdate = true;
 
-    lens.uFocus.value = place === SKY ? shot.dist : camera.position.distanceTo(pos); if (c > FLOOR - 0.5 && c < FLOOR + 0.5) lens.uFocus.value = shot.dist - 0.8; lens.uBlur.value = shot.blur;
+    lens.uFocus.value = place === SKY ? shot.dist : camera.position.distanceTo(pos); if (Math.abs(c - STALL) < 0.5) lens.uFocus.value = camera.position.distanceTo(octoAt); if (c > FLOOR - 0.5 && c < FLOOR + 0.5) lens.uFocus.value = shot.dist - 0.8; lens.uBlur.value = shot.blur;
     const O = pOut.uniforms; O.uCur.value.set(cursor.on > 0.1 ? cursor.x * 0.5 + 0.5 : -9, cursor.y * 0.5 + 0.5); O.uRun.value = run * run; O.uShaft.value = below ? 1 - 0.55 * shared.uMk.value[2] : 0; O.uDry.value = place === WATERISH ? 0 : 1; O.uOcc.value = below ? 1 : 0; O.uWipe.value = clamp((wipe - 0.08) / 0.92); fresh = false;
   }
 
@@ -465,6 +478,9 @@ export function createOcean(canvas, { light, reduced, answers }) {
     },
     point(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; },
     burst(x, y) { cursor.x = x; cursor.y = y; cursor.on = 1; dart = 1; if (place === SKY && leapT > 2.6 && !reduced) leapT = 0; if (place === WATERISH) { onPlane(x, y, aim); for (let i = 0; i < 26; i++) blow(aim, 0.015 + Math.random() ** 2 * 0.1, 3.2); } },
+    // the octopus: is the cursor on it, and what it does when tapped
+    octoAt: () => onOcto,
+    pokeOcto() { helper.poke(); for (let i = 0; i < 14; i++) blow(aim.copy(octoAt).add(tmp.set((Math.random() - 0.5) * 2, 1, 1.4)), 0.02 + Math.random() ** 2 * 0.1, 1.6); },
     // foam covers the screen while the page jumps far away
     veil(on) { veilTo = on ? 1 : 0; },
     jump(to) { chapter = lastChapter = to; fresh = true; reel = hop = freed = -1; },
