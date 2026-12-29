@@ -53,7 +53,7 @@ export function rippleTexture(n = 512) {
     let x = 0, y = 0; for (let q = 0; q < waves.length; q++) { const w = waves[q], v = steep[(w[0] * i + w[1] * j + w[2]) & m]; x += v * w[3]; y += v * w[4]; }
     x = clamp(x * g, -1, 1); y = clamp(y * g, -1, 1); const k = (j * n + i) * 4; out[k] = 127.5 + x * 127.5; out[k + 1] = 127.5 + y * 127.5; out[k + 2] = 255 * x * x; out[k + 3] = 255 * y * y;
   }
-  const t = dataTexture(out, n); t.anisotropy = 12; return t;
+  const t = dataTexture(out, n); t.anisotropy = 6; return t;
 }
 export const RIPPLE = 0.9;      // the steepest slope the tile can hold
 
@@ -110,6 +110,10 @@ export function causticTexture(n = 512) {
 export const shared = {
   uT: { value: 0 }, uOff: { value: 0 }, uSun: { value: SUN.clone() }, uAir: { value: 0 }, uCaus: { value: null }, uNoise: { value: null }, uSlope: { value: null }, uRipple: { value: null },
   uMk: { value: [0, 0, 0, 0] },             // the reef market: where it is, 1 while it is there, how dark its street is
+  uSea: { value: [0, 1, 2].map(() => new T.Vector3()) },   // the water's colour looking down, ahead and up (each page's world is in WORLDS)
+  uDeep: { value: new T.Vector3(1, 0, 1) }, // how much sunlight is left, how strongly living things glow, strength of the sunbeams
+  uTouch: { value: [0, 0, -1, 0] },         // where the cursor or finger points from the camera, and how much it counts
+  uSwim: { value: new T.Vector3() },        // where the fish is: plants light up as it passes
   uBlob: { value: new Float32Array(16) },   // soft shadows on the sand under the crabs and the fish: x, z, size, strength
 };
 
@@ -129,31 +133,33 @@ export const BAKED_FRAG = /* glsl */`
 export const RIPPLES = /* glsl */`
   uniform sampler2D uRipple;
   void ripples(vec2 q, float size, float turn, vec2 drift, float amp, inout vec2 s, inout vec2 v) {
-    float c = cos(turn), k = sin(turn); mat2 m = mat2(c, k, -k, c); vec4 t = texture2D(uRipple, m * q / size + drift * uT / size); vec2 g = (t.rg * 2. - 1.) * ${RIPPLE.toFixed(2)};
+    float c = cos(turn), k = sin(turn); mat2 m = mat2(c, k, -k, c); vec4 t = texture2D(uRipple, m * q / size + drift * uT / size, .9);      // a little soft on purpose: ripples finer than a pixel would flicker
+    vec2 g = (t.rg * 2. - 1.) * ${RIPPLE.toFixed(2)};
     s += (g * m) * amp; v += max(t.ba * ${(RIPPLE * RIPPLE).toFixed(3)} - g * g, 0.) * amp * amp; }`;
 export const WATER = /* glsl */`
-  uniform float uT, uOff, uAir; uniform vec4 uMk; uniform vec3 uSun; uniform sampler2D uCaus, uNoise;
+  uniform float uT, uOff, uAir; uniform vec4 uMk, uTouch; uniform vec3 uSun, uSea[3], uDeep, uSwim; uniform sampler2D uCaus, uNoise;
   // colour of open water when you look in direction d
   vec3 waterColor(vec3 d, float camY) {
-    float deep = clamp(-camY / 24., 0., 1.);
-    vec3 low = mix(vec3(.002, .034, .105), vec3(.002, .040, .100), deep);
-    vec3 mid = mix(vec3(.006, .165, .300), vec3(.006, .135, .235), deep);
-    vec3 top = mix(vec3(.050, .500, .600), vec3(.030, .330, .440), deep);
-    vec3 c = mix(mid, low, smoothstep(.10, -.42, d.y));
-    c = mix(c, top, smoothstep(.0, .55, d.y));
+    vec3 c = mix(uSea[1], uSea[0], smoothstep(.10, -.42, d.y));
+    c = mix(c, uSea[2], smoothstep(.0, .55, d.y));
     float s = max(dot(d, uSun), 0.);
-    return (c + vec3(.35, .62, .55) * (pow(s, 5.) * .28 + pow(s, 28.) * .5)) * mix(vec3(1.), vec3(.42, .40, .58), uMk.z);
+    return (c + uSea[2] * vec3(1.6, 1.1, 1.05) * uDeep.z * (pow(s, 5.) * .28 + pow(s, 28.) * .5)) * mix(vec3(1.), vec3(.42, .40, .58), uMk.z);
   }
   // a bright day: pale haze at the horizon, deep blue overhead, sunlit white clouds
-  float cloud(vec2 q) { return texture2D(uNoise, q).r * .60 + texture2D(uNoise, q * 2.7 + .3).g * .25 + texture2D(uNoise, q * 6.3 + .7).r * .15; }
+  float cloud(vec2 q) { return texture2D(uNoise, q * .8).r * .60 + (1. - texture2D(uNoise, q * .55 + .3).b) * .16 + (1. - texture2D(uNoise, q * 1.3 + .1).b) * .10 + (1. - texture2D(uNoise, q * 3.1 + .5).b) * .06 + .05; }
   vec3 skyColor(vec3 d) {
     float y = max(d.y, 0.), s = max(dot(d, uSun), 0.);
     vec3 c = mix(vec3(.24, .50, .66), vec3(.045, .24, .56), smoothstep(0., .22, y)); c = mix(c, vec3(.012, .085, .34), smoothstep(.16, .75, y));
     // heaped clouds: more of them low down, bright on top, blue-grey underneath
-    vec2 q = vec2(atan(d.x, -d.z) * .62 + uT * .0008, y * 1.15); float n = cloud(q), up = cloud(q + vec2(.004, .030)), cl = smoothstep(.49, .57, n - max(y - .12, 0.) * .32) * smoothstep(.0, .035, y);
-    c = mix(c, mix(vec3(.34, .50, .68), vec3(1.55, 1.62, 1.62), clamp(.62 + (n - up) * 5.5, 0., 1.)) * (.80 + .5 * pow(s, 8.)), cl * mix(.55, .95, smoothstep(.02, .12, y)));
+    vec2 q = vec2(atan(d.x, -d.z) * .62 + uT * .0008, y * 1.15); float n = cloud(q), up = cloud(q + vec2(.004, .030)), cl = smoothstep(.505, .565, n - max(y - .12, 0.) * .32) * smoothstep(.0, .035, y);
+    c = mix(c, mix(vec3(.46, .62, .80), vec3(1.85, 1.90, 1.88), clamp(.70 + (n - up) * 6.5, 0., 1.)) * (.80 + .5 * pow(s, 8.)), cl * mix(.55, .95, smoothstep(.02, .12, y)));
     return c + vec3(.78, .86, .82) * (pow(s, 16.) * .10 + pow(s, 140.) * .50) + vec3(8., 7.6, 6.6) * smoothstep(.99945, .99962, s);
   }
+  // the same sky as rough water mirrors it: no sun disc and no crisp cloud edges, which would only flicker on the ripples
+  vec3 skySoft(vec3 d) {
+    float y = max(d.y, 0.), s = max(dot(d, uSun), 0.); vec3 c = mix(vec3(.24, .50, .66), vec3(.045, .24, .56), smoothstep(0., .22, y)); c = mix(c, vec3(.012, .085, .34), smoothstep(.16, .75, y));
+    float n = textureLod(uNoise, vec2(atan(d.x, -d.z) * .62 + uT * .0008, y * 1.15), 3.).r; c = mix(c, vec3(.62, .74, .80), smoothstep(.40, .68, n) * smoothstep(.0, .10, y) * smoothstep(.75, .25, y) * .60);
+    return c + vec3(.78, .86, .82) * (pow(s, 16.) * .16 + pow(s, 60.) * .22); }
   vec3 surround(vec3 d) { return uAir < .5 ? waterColor(d, cameraPosition.y) : skyColor(d); }
   // light pattern cast by the surface, moving with the waves
   float caustics(vec3 p, float lod) {
@@ -170,7 +176,11 @@ export const WATER = /* glsl */`
     c *= exp(-d * vec3(.028, .008, .006));
     return mix(waterColor(v / d, cameraPosition.y), c, exp(-pow(d * .030, 1.5)));
   }
-  float down(vec3 p) { return uAir > .5 ? 1. : exp(p.y * .020) * (1. - .50 * uMk.z); } // sunlight left at this depth
+  float down(vec3 p) { return uAir > .5 ? 1. : exp(p.y * .020) * (1. - .50 * uMk.z) * uDeep.x; } // sunlight left at this depth
+  // living light: a slow pulse, brighter where you point and where the fish swims past
+  float alive(vec3 p) {
+    vec3 v = p - cameraPosition, f = p - uSwim; float t = dot(v, uTouch.xyz), r = length(v - uTouch.xyz * t) / (.6 + .10 * t);
+    return uDeep.y * (.55 + .30 * sin(uT * .9 + p.x * .35 - uOff * .35 + p.z * .5) + 3.6 * exp(-r * r) * uTouch.w * step(0., t) + 1.1 * exp(-dot(f, f) * .16)); }
   // 1 on the market's street, 0 out on the reef
   float market(vec2 p) { float x = p.x - uMk.x; return uMk.y * smoothstep(15., 11., x) * smoothstep(-102., -97., x) * smoothstep(-13., -9., p.y) * smoothstep(34., 26., p.y); }
   // warm light from the two nearest lanterns
