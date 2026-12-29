@@ -36,7 +36,7 @@ function buildShip() {
       #endif
       alb = mix(alb, vec3(.08, .17, .09), smoothstep(.46, .62, t.r) * .65 * clamp(n.y + .6, 0., 1.)); alb = mix(alb, vec3(.42, .20, .30), smoothstep(.58, .70, t.g) * .5);
       float c = caustics(vP, .8); vec3 col = alb * (mix(vec3(.07, .12, .15), vec3(.22, .40, .50), n.y * .5 + .5) * ao + vec3(1., .95, .8) * max(dot(n, uSun), 0.) * (.6 + c * 1.7) * ao) * max(down(vP), .55) * 2.1 * mix(vec3(.45, .85, 1.3), vec3(1.), smoothstep(.3, .95, uDeep.x));
-      col += vec3(.03, .55, .7) * smoothstep(.52, .66, t.g) * alive(vP) * .45; col += waterColor(vec3(0., .6, 0.), cameraPosition.y) * pow(1. - max(dot(n, v), 0.), 3.) * .15;
+      col += vec3(.03, .55, .7) * smoothstep(.50, .78, t.g) * alive(vP) * .16; col += waterColor(vec3(0., .6, 0.), cameraPosition.y) * pow(1. - max(dot(n, v), 0.), 3.) * .15;
       float d = length(vP - cameraPosition); gl_FragColor = vec4(mix(waterColor(-v, cameraPosition.y), inWater(col, vP), .80 * exp(-d * .006)), 1.); }` });
   const put = (s, kind, smoothN = true) => { const geo = s.geometry(smoothN); if (!s.uv.length) geo.setAttribute("uv", new T.BufferAttribute(new Float32Array(s.a.length * 2), 2)); const m = new T.Mesh(geo, old(kind)); m.frustumCulled = false; g.add(m); };
   put(hull(), 0); const wood = new Shape(), r = rng(12), line = (pts, rad, sides = 8) => wood.tube(pts.map((p, i) => [p, Array.isArray(rad) ? lerp(rad[0], rad[1], i / (pts.length - 1)) : rad, 0]), sides, true);
